@@ -128,14 +128,37 @@ function areaVariant(area: string) {
   return AREA_VARIANT[area] ?? 'secondary'
 }
 
+/** CMS channel values → badge variant. `app` marks Individual complaints
+ *  (logged by the resident), `councillor` marks Cluster complaints (logged
+ *  by a ward councillor through ECoP). */
 const CHANNEL_VARIANT: Record<string, 'default' | 'secondary' | 'outline' | 'destructive'> = {
-  'Call Centre': 'outline',
-  'Mobile App': 'secondary',
-  'Walk-in': 'default',
+  app: 'outline',
+  website: 'outline',
+  phone: 'secondary',
+  whatsapp: 'secondary',
+  councillor: 'default',
 }
 
 function channelVariant(channel: string) {
-  return CHANNEL_VARIANT[channel] ?? 'secondary'
+  return CHANNEL_VARIANT[channel?.toLowerCase()] ?? 'secondary'
+}
+
+/** Human label for the complaint's channel. */
+function channelLabel(channel: string): string {
+  switch ((channel || '').toLowerCase()) {
+    case 'app':
+      return 'Individual (app)'
+    case 'councillor':
+      return 'Cluster (ECoP)'
+    case 'website':
+      return 'Website'
+    case 'phone':
+      return 'Phone'
+    case 'whatsapp':
+      return 'WhatsApp'
+    default:
+      return channel || 'Unknown'
+  }
 }
 
 const PRIORITIES = [
@@ -277,13 +300,13 @@ function NewComplaintForm({
             </div>
             <div>
               <label htmlFor="complaint-address" className="text-sm font-medium block mb-1">
-                Location
+                Affected street
               </label>
               <Input
                 id="complaint-address"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="Street or stand number"
+                placeholder="e.g. 14 Kromdraai Road"
                 maxLength={255}
                 required
                 disabled={saving}
@@ -632,17 +655,20 @@ export default function ComplaintsPage() {
                     )}
                     {c.priority && (
                       <Badge variant={priorityVariant(c.priority)} className="gap-1">
-                        <Flag size={12} /> Priority: {c.priority}
+                        <Flag size={12} />
+                        {c.priority.toLowerCase() === 'urgent'
+                          ? 'Escalated (urgent)'
+                          : 'Priority: normal'}
                       </Badge>
                     )}
                     {c.area && (
                       <Badge variant={areaVariant(c.area)} className="gap-1">
-                        <MapPin size={12} /> Area: {c.area}
+                        <MapPin size={12} /> {c.area}
                       </Badge>
                     )}
                     {c.received_channel && (
                       <Badge variant={channelVariant(c.received_channel)} className="gap-1">
-                        <MessageSquare size={12} /> Channel: {c.received_channel}
+                        <MessageSquare size={12} /> {channelLabel(c.received_channel)}
                       </Badge>
                     )}
                   </div>
