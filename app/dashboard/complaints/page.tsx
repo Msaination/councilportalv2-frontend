@@ -39,6 +39,7 @@ import {
   Plus,
   ArrowUpCircle,
   Loader2,
+  Camera,
   X,
 } from 'lucide-react'
 
@@ -55,6 +56,16 @@ const FINAL_STATUSES = new Set(['resolved', 'closed'])
 /** Escalation raises priority to 'urgent' — the CMS has no 'escalated'
  *  status, and `priority` is the only column that signals urgency. */
 const ESCALATED_PRIORITY = 'urgent'
+
+/** Evidence limits. Mirrors MAX_PHOTO_BYTES / PHOTO_CONTENT_TYPES in
+ *  python/complaints/client.py so the browser can refuse early and the
+ *  server never sees a photo it would reject anyway. */
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+/** Browser GPS budget, and our own safety net for when a browser ignores it. */
+const PIN_REQUEST_MS = 10_000
+const PIN_WATCHDOG_MS = 12_000
 
 function hoursOpen(complaint: Complaint): number | null {
   const stamp = complaint.date_reported || complaint.created_at
@@ -184,8 +195,90 @@ function NewComplaintForm({
   const [department, setDepartment] = useState('')
   const [address, setAddress] = useState('')
   const [priority, setPriority] = useState<ComplaintPriority>('normal')
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
+  const [locating, setLocating] = useState(false)
+  const [evidenceError, setEvidenceError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+
+  const clearPhoto = () => {
+    setPhoto(null)
+    setPhotoPreview((current) => {
+      if (current) URL.revokeObjectURL(current)
+      return null
+    })
+  }
+
+  const handlePickPhoto = (file: File | null) => {
+    setEvidenceError(null)
+    if (!file) {
+      clearPhoto()
+      return
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      setEvidenceError('Photo must be 5 MB or smaller.')
+      return
+    }
+    if (!ACCEPTED_PHOTO_TYPES.includes(file.type)) {
+      setEvidenceError('Photo must be a JPEG, PNG or WebP image.')
+      return
+    }
+    setPhotoPreview((current) => {
+      if (current) URL.revokeObjectURL(current)
+      return URL.createObjectURL(file)
+    })
+    setPhoto(file)
+  }
+
+  /** Ask the browser for the pin. Never fails the form — a denied or
+   *  unavailable GPS simply leaves coords null and the row stores NULL.
+   *
+   *  A watchdog is required rather than trusting the browser's own
+   *  timeout: some environments never invoke either callback (GPS off,
+   *  permission prompt left hanging), which would leave the button stuck
+   *  on "Locating…" and block the form indefinitely. */
+  const handlePinLocation = () => {
+    if (!('geolocation' in navigator)) {
+      setEvidenceError('This browser cannot report a location.')
+      return
+    }
+
+    setLocating(true)
+    setEvidenceError(null)
+
+    const settle = () => {
+      clearTimeout(guard)
+      setLocating(false)
+    }
+    const guard = setTimeout(() => {
+      setLocating(false)
+      setEvidenceError(
+        'No location came back — try again or submit without a pin.',
+      )
+    }, PIN_WATCHDOG_MS)
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setCoords({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        })
+        setEvidenceError(null)
+        settle()
+      },
+      (error) => {
+        setEvidenceError(
+          error.code === error.PERMISSION_DENIED
+            ? 'Location permission was declined — you can still submit.'
+            : 'Could not get a location. Try again or submit without it.',
+        )
+        settle()
+      },
+      { enableHighAccuracy: true, timeout: PIN_REQUEST_MS, maximumAge: 0 },
+    )
+  }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -200,6 +293,9 @@ function NewComplaintForm({
         issue_type: issueType || undefined,
         assigned_department: department || undefined,
         priority,
+        photo,
+        latitude: coords?.lat ?? null,
+        longitude: coords?.lng ?? null,
       })
       await onCreated(created.reference_number || 'submitted')
     } catch (e) {
@@ -331,6 +427,75 @@ function NewComplaintForm({
               </select>
             </div>
           </div>
+
+          {/* Evidence — both optional, both NULL in the CMS when absent */}
+          <fieldset className="space-y-2 pt-1">
+            <legend className="text-sm font-medium mb-1">
+              Evidence <span className="text-muted-foreground font-normal">(optional)</span>
+            </legend>
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                htmlFor="complaint-photo"
+                className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent"
+              >
+                <Camera size={14} />
+                {photo ? 'Replace photo' : 'Add photo'}
+              </label>
+              <input
+                id="complaint-photo"
+                type="file"
+                accept={ACCEPTED_PHOTO_TYPES.join(',')}
+                className="hidden"
+                disabled={saving}
+                onChange={(e) => handlePickPhoto(e.target.files?.[0] ?? null)}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handlePinLocation}
+                disabled={saving || locating}
+              >
+                <MapPin size={14} className="mr-1" />
+                {locating ? 'Locating…' : coords ? 'Pin captured' : 'Pin my location'}
+              </Button>
+              {photo && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearPhoto}
+                  disabled={saving}
+                >
+                  Remove photo
+                </Button>
+              )}
+            </div>
+
+            {photoPreview && (
+              <div className="relative inline-block">
+                {/* blob: from createObjectURL — next/image cannot optimise
+                    a local object URL, and this is a throwaway preview. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoPreview}
+                  alt="Complaint evidence preview"
+                  className="h-24 w-24 rounded-md border object-cover"
+                />
+              </div>
+            )}
+
+            <p className="text-xs text-muted-foreground">
+              {coords
+                ? `Pinned: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`
+                : 'No pin — the browser will only report a location once you allow it.'}
+            </p>
+
+            {evidenceError && (
+              <p className="text-sm text-destructive">{evidenceError}</p>
+            )}
+          </fieldset>
+
           <div className="flex items-center gap-2 pt-1">
             <Button
               type="submit"

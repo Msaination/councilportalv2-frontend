@@ -552,15 +552,37 @@ export interface CreateComplaintPayload {
   issue_type?: string
   assigned_department?: string
   priority?: 'normal' | 'urgent'
+  /** Optional evidence: stored in the complaint-images bucket. */
+  photo?: File | null
+  latitude?: number | null
+  longitude?: number | null
 }
 
-/** Log a complaint against the caller's ward. */
+/** Log a complaint against the caller's ward.
+
+ * Multipart when a photo is attached — DRF reads the same serializer from
+ * either body, and apiFetch omits Content-Type for FormData so the browser
+ * can set its own boundary. */
 export async function createComplaint(
   payload: CreateComplaintPayload,
 ): Promise<Complaint> {
+  const { photo, ...rest } = payload
+  if (!photo) {
+    return apiFetch<Complaint>('/api/complaints/', {
+      method: 'POST',
+      body: JSON.stringify(rest),
+    })
+  }
+
+  const form = new FormData()
+  for (const [key, value] of Object.entries(rest)) {
+    if (value === undefined || value === null || value === '') continue
+    form.append(key, String(value))
+  }
+  form.append('photo', photo)
   return apiFetch<Complaint>('/api/complaints/', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: form,
   })
 }
 
