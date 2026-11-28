@@ -172,6 +172,26 @@ function channelLabel(channel: string): string {
   }
 }
 
+/** A complaint is a Cluster one only when a ward councillor logged it
+ *  through ECoP (`received_via = 'councillor'`). Every other channel — app,
+ *  website, phone, whatsapp — was raised by a resident, so it is Individual. */
+type ComplaintGroup = 'individual' | 'cluster'
+
+function complaintGroup(complaint: Complaint): ComplaintGroup {
+  return (complaint.received_channel || '').toLowerCase() === 'councillor'
+    ? 'cluster'
+    : 'individual'
+}
+
+const COMPLAINT_TABS: ReadonlyArray<{
+  key: ComplaintGroup
+  label: string
+  hint: string
+}> = [
+  { key: 'individual', label: 'Individual', hint: 'Logged by residents' },
+  { key: 'cluster', label: 'Cluster', hint: 'Logged by you via ECoP' },
+]
+
 const PRIORITIES = [
   { value: 'normal', label: 'Normal' },
   { value: 'urgent', label: 'Urgent' },
@@ -522,6 +542,179 @@ function NewComplaintForm({
   )
 }
 
+function ComplaintReplies({ complaintId }: { complaintId: number }) {
+  const [replies, setReplies] = useState<ReportReply[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchComplaintReplies(complaintId)
+      .then(setReplies)
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setLoading(false))
+  }, [complaintId])
+
+  if (loading) {
+    return <p className="text-sm text-muted-foreground p-4">Loading replies...</p>
+  }
+  if (error) {
+    return <p className="text-sm text-destructive p-4">{error}</p>
+  }
+
+  return (
+    <div className="p-4 border-t">
+      {replies.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No replies yet.</p>
+      ) : (
+        <div className="space-y-3">
+          {replies.map((reply) => (
+            <div
+              key={reply.created_at}
+              className={`flex items-start gap-2 ${reply.from_staff ? 'justify-end' : ''}`}
+            >
+              <div
+                className={`p-2 rounded-lg ${
+                  reply.from_staff ? 'bg-green-600 text-white' : 'bg-muted'
+                }`}
+              >
+                <p className="text-sm">{reply.body}</p>
+                <p className="text-xs text-green-900 mt-1">
+                  {new Date(reply.created_at).toLocaleString()}
+                  {' '} - <span className="text-green-800">{reply.author_name}</span>
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+interface ComplaintCardProps {
+  complaint: Complaint
+  expanded: boolean
+  onToggle: () => void
+  escalating: boolean
+  onEscalate: () => void
+}
+
+function ComplaintCard({
+  complaint: c,
+  expanded,
+  onToggle,
+  escalating,
+  onEscalate,
+}: ComplaintCardProps) {
+  return (
+    <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
+      <button className="w-full text-left" onClick={onToggle}>
+        <CardHeader className="pb-2">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <CardTitle className="text-base">{c.subject}</CardTitle>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <Badge variant="outline" className="gap-1 pl-1 pr-2">
+                  <ClipboardList size={12} className="text-muted-foreground" />
+                  <span className="font-mono text-xs font-normal text-foreground">
+                    {c.reference_number}
+                  </span>
+                </Badge>
+                {c.department && (
+                  <Badge variant="secondary" className="gap-1 pl-1 pr-2">
+                    <Building size={12} className="text-muted-foreground" />
+                    <span className="text-xs font-normal text-foreground">
+                      {c.department}
+                    </span>
+                  </Badge>
+                )}
+                {c.issue_type && (
+                  <Badge variant="secondary" className="gap-1 pl-1 pr-2">
+                    <Tag size={12} className="text-muted-foreground" />
+                    <span className="text-xs font-normal text-foreground">
+                      {c.issue_type}
+                    </span>
+                  </Badge>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant={statusVariant(c.status)}>{c.status}</Badge>
+              <ChevronDown
+                className={`transform transition-transform ${
+                  expanded ? 'rotate-180' : ''
+                }`}
+                size={16}
+              />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+            {c.date_reported && (
+              <span className="flex items-center gap-1">
+                <Clock size={12} />
+                Reported{' '}
+                {new Date(c.date_reported).toLocaleString('default', {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: 'numeric',
+                  hour12: true,
+                })}
+              </span>
+            )}
+            {c.priority && (
+              <Badge variant={priorityVariant(c.priority)} className="gap-1">
+                <Flag size={12} />
+                {c.priority.toLowerCase() === 'urgent'
+                  ? 'Escalated (urgent)'
+                  : 'Priority: normal'}
+              </Badge>
+            )}
+            {c.area && (
+              <Badge variant={areaVariant(c.area)} className="gap-1">
+                <MapPin size={12} /> {c.area}
+              </Badge>
+            )}
+            {c.received_channel && (
+              <Badge variant={channelVariant(c.received_channel)} className="gap-1">
+                <MessageSquare size={12} /> {channelLabel(c.received_channel)}
+              </Badge>
+            )}
+          </div>
+          {c.description && (
+            <p className="text-sm mt-2 text-muted-foreground line-clamp-2">
+              {c.description}
+            </p>
+          )}
+        </CardContent>
+      </button>
+      {isEscalatable(c) && (
+        <div className="px-4 pb-3 -mt-1">
+          <Button
+            size="sm"
+            className="w-full bg-orange-500 text-white hover:bg-orange-600"
+            disabled={escalating}
+            onClick={onEscalate}
+          >
+            {escalating ? (
+              <Loader2 size={14} className="mr-1 animate-spin" />
+            ) : (
+              <ArrowUpCircle size={14} className="mr-1" />
+            )}
+            {escalating
+              ? 'Escalating…'
+              : `Escalate (open ${Math.floor(hoursOpen(c) ?? 0)}h)`}
+          </Button>
+        </div>
+      )}
+      {expanded && <ComplaintReplies complaintId={c.id} />}
+    </div>
+  )
+}
+
 export default function ComplaintsPage() {
   const router = useRouter()
   const [data, setData] = useState<MyComplaints | null>(null)
@@ -529,6 +722,7 @@ export default function ComplaintsPage() {
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [selectedComplaint, setSelectedComplaint] = useState<number | null>(null)
+  const [activeTab, setActiveTab] = useState<ComplaintGroup>('individual')
   const [showNewForm, setShowNewForm] = useState(false)
   const [escalatingId, setEscalatingId] = useState<number | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -607,51 +801,16 @@ export default function ComplaintsPage() {
 
   const complaints = data?.results ?? []
 
-  function ComplaintReplies({ complaintId }: { complaintId: number }) {
-    const [replies, setReplies] = useState<ReportReply[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
+  const complaintsByTab: Record<ComplaintGroup, Complaint[]> = {
+    individual: complaints.filter((c) => complaintGroup(c) === 'individual'),
+    cluster: complaints.filter((c) => complaintGroup(c) === 'cluster'),
+  }
+  const visibleComplaints = complaintsByTab[activeTab]
 
-    useEffect(() => {
-      fetchComplaintReplies(complaintId)
-        .then(setReplies)
-        .catch((e) => setError((e as Error).message))
-        .finally(() => setLoading(false))
-    }, [complaintId])
-
-    if (loading) return <p className="text-sm text-muted-foreground p-4">Loading replies...</p>
-    if (error) return <p className="text-sm text-destructive p-4">{error}</p>
-
-    return (
-      <div className="p-4 border-t">
-        {replies.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No replies yet.</p>
-        ) : (
-          <div className="space-y-3">
-            {replies.map((reply) => (
-              <div
-                key={reply.created_at}
-                className={`flex items-start gap-2 ${reply.from_staff ? 'justify-end' : ''}`}
-              >
-                <div
-                  className={`p-2 rounded-lg ${
-                    reply.from_staff
-                      ? 'bg-green-600 text-white'
-                      : 'bg-muted'
-                  }`}
-                >
-                  <p className="text-sm">{reply.body}</p>
-                  <p className="text-xs text-green-900 mt-1">
-                    {new Date(reply.created_at).toLocaleString()}
-                    {' '} - <span className="text-green-800">{reply.author_name}</span>
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    )
+  const switchTab = (tab: ComplaintGroup) => {
+    setActiveTab(tab)
+    // A complaint expanded in one tab must not stay expanded in the other.
+    setSelectedComplaint(null)
   }
 
   return (
@@ -752,119 +911,72 @@ export default function ComplaintsPage() {
       )}
 
       {complaints.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {complaints.map((c: Complaint) => (
-            <div
-              key={c.id}
-              className="rounded-lg border bg-card text-card-foreground shadow-sm"
-            >
+        <div
+          role="tablist"
+          aria-label="Complaint type"
+          className="flex w-fit gap-1 rounded-lg border bg-muted/40 p-1"
+        >
+          {COMPLAINT_TABS.map((tab) => {
+            const selected = activeTab === tab.key
+            return (
               <button
-                className="w-full text-left"
-                onClick={() => setSelectedComplaint(selectedComplaint === c.id ? null : c.id)}
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                title={tab.hint}
+                onClick={() => switchTab(tab.key)}
+                className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  selected
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
               >
-                <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <CardTitle className="text-base">{c.subject}</CardTitle>
-                      <div className="flex flex-wrap items-center gap-2 mt-1">
-                        <Badge variant="outline" className="gap-1 pl-1 pr-2">
-                          <ClipboardList size={12} className="text-muted-foreground" />
-                          <span className="font-mono text-xs font-normal text-foreground">
-                            {c.reference_number}
-                          </span>
-                        </Badge>
-                        {c.department && (
-                          <Badge variant="secondary" className="gap-1 pl-1 pr-2">
-                            <Building size={12} className="text-muted-foreground" />
-                            <span className="text-xs font-normal text-foreground">
-                              {c.department}
-                            </span>
-                          </Badge>
-                        )}
-                        {c.issue_type && (
-                          <Badge variant="secondary" className="gap-1 pl-1 pr-2">
-                            <Tag size={12} className="text-muted-foreground" />
-                            <span className="text-xs font-normal text-foreground">
-                              {c.issue_type}
-                            </span>
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={statusVariant(c.status)}>{c.status}</Badge>
-                      <ChevronDown
-                        className={`transform transition-transform ${
-                          selectedComplaint === c.id ? 'rotate-180' : ''
-                        }`}
-                        size={16}
-                      />
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                    {c.date_reported && (
-                      <span className="flex items-center gap-1">
-                        <Clock size={12} />
-                        Reported{' '}
-                        {new Date(c.date_reported).toLocaleString('default', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                          hour: 'numeric',
-                          minute: 'numeric',
-                          hour12: true,
-                        })}
-                      </span>
-                    )}
-                    {c.priority && (
-                      <Badge variant={priorityVariant(c.priority)} className="gap-1">
-                        <Flag size={12} />
-                        {c.priority.toLowerCase() === 'urgent'
-                          ? 'Escalated (urgent)'
-                          : 'Priority: normal'}
-                      </Badge>
-                    )}
-                    {c.area && (
-                      <Badge variant={areaVariant(c.area)} className="gap-1">
-                        <MapPin size={12} /> {c.area}
-                      </Badge>
-                    )}
-                    {c.received_channel && (
-                      <Badge variant={channelVariant(c.received_channel)} className="gap-1">
-                        <MessageSquare size={12} /> {channelLabel(c.received_channel)}
-                      </Badge>
-                    )}
-                  </div>
-                  {c.description && (
-                    <p className="text-sm mt-2 text-muted-foreground line-clamp-2">
-                      {c.description}
-                    </p>
-                  )}
-                </CardContent>
+                {tab.label}
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                    selected
+                      ? 'bg-primary/10 text-primary'
+                      : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {complaintsByTab[tab.key].length}
+                </span>
               </button>
-              {isEscalatable(c) && (
-                <div className="px-4 pb-3 -mt-1">
-                  <Button
-                    size="sm"
-                    className="w-full bg-orange-500 text-white hover:bg-orange-600"
-                    disabled={escalatingId === c.id}
-                    onClick={() => void handleEscalate(c)}
-                  >
-                    {escalatingId === c.id ? (
-                      <Loader2 size={14} className="mr-1 animate-spin" />
-                    ) : (
-                      <ArrowUpCircle size={14} className="mr-1" />
-                    )}
-                    {escalatingId === c.id
-                      ? 'Escalating…'
-                      : `Escalate (open ${Math.floor(hoursOpen(c) ?? 0)}h)`}
-                  </Button>
-                </div>
-              )}
-              {selectedComplaint === c.id && <ComplaintReplies complaintId={c.id} />}
-            </div>
+            )
+          })}
+        </div>
+      )}
+
+      {complaints.length > 0 && visibleComplaints.length === 0 && (
+        <Card>
+          <CardContent className="p-6 text-center space-y-2">
+            <EmptyIcon size={32} className="mx-auto text-muted-foreground" />
+            <p className="font-medium">
+              No {activeTab} complaints in ward {data?.ward}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {activeTab === 'cluster'
+                ? 'Cluster complaints are the ones you log here through ECoP.'
+                : 'Individual complaints come from residents via the CMS app, website, phone, or WhatsApp.'}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {visibleComplaints.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {visibleComplaints.map((c) => (
+            <ComplaintCard
+              key={c.id}
+              complaint={c}
+              expanded={selectedComplaint === c.id}
+              onToggle={() =>
+                setSelectedComplaint(selectedComplaint === c.id ? null : c.id)
+              }
+              escalating={escalatingId === c.id}
+              onEscalate={() => void handleEscalate(c)}
+            />
           ))}
         </div>
       )}
