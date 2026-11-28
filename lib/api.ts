@@ -532,7 +532,11 @@ export interface Complaint {
 
 export interface MyComplaints {
   ward: number | null
+  /** Rows returned in this page. */
   count: number
+  /** Every matching row in the CMS — larger than `count` once a ward
+   *  exceeds the gateway's page limit. */
+  total: number
   results: Complaint[]
   team: { id: number; name: string } | null
 }

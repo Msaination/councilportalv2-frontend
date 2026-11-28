@@ -40,6 +40,7 @@ import {
   ArrowUpCircle,
   Loader2,
   Camera,
+  BarChart3,
   X,
 } from 'lucide-react'
 
@@ -191,6 +192,92 @@ const COMPLAINT_TABS: ReadonlyArray<{
   { key: 'individual', label: 'Individual', hint: 'Logged by residents' },
   { key: 'cluster', label: 'Cluster', hint: 'Logged by you via ECoP' },
 ]
+
+// ─── Ward analytics ─────────────────────────────────────────────────
+//
+// Everything here is derived from the rows the page already holds, so the
+// panel costs no extra request. Counts therefore describe at most the most
+// recent `complaint_limit` rows the gateway returned.
+
+const STATUS_ORDER = ['submitted', 'inProgress', 'closed', 'resolved'] as const
+
+const STATUS_BAR_COLOUR: Record<string, string> = {
+  submitted: 'bg-amber-500',
+  inprogress: 'bg-blue-500',
+  closed: 'bg-emerald-600',
+  resolved: 'bg-emerald-400',
+}
+
+interface ComplaintStats {
+  total: number
+  open: number
+  needsEscalation: number
+  overdue72h: number
+  overdue30d: number
+  medianAgeDays: number | null
+  urgent: number
+  categories: Array<{ name: string; count: number }>
+  statuses: Array<{ name: string; count: number; colour: string }>
+}
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1] + sorted[middle]) / 2
+    : sorted[middle]
+}
+
+function computeComplaintStats(complaints: Complaint[]): ComplaintStats {
+  const ages: number[] = []
+  const categoryCounts = new Map<string, number>()
+  const statusCounts = new Map<string, number>()
+  let open = 0
+  let needsEscalation = 0
+  let overdue72h = 0
+  let overdue30d = 0
+  let urgent = 0
+
+  for (const complaint of complaints) {
+    const age = hoursOpen(complaint)
+    if (age !== null) {
+      ages.push(age / 24)
+      if (age >= ESCALATION_WINDOW_HOURS) overdue72h += 1
+      if (age >= 30 * 24) overdue30d += 1
+    }
+
+    const status = (complaint.status || '').toLowerCase()
+    if (status === 'submitted' || status === 'inprogress') open += 1
+    if ((complaint.priority || '').toLowerCase() === ESCALATED_PRIORITY) {
+      urgent += 1
+    }
+    if (isEscalatable(complaint)) needsEscalation += 1
+
+    const category = complaint.issue_type || complaint.department || 'Unspecified'
+    categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1)
+    statusCounts.set(status || 'unknown', (statusCounts.get(status || 'unknown') ?? 0) + 1)
+  }
+
+  return {
+    total: complaints.length,
+    open,
+    needsEscalation,
+    overdue72h,
+    overdue30d,
+    medianAgeDays: median(ages),
+    urgent,
+    categories: [...categoryCounts.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5),
+    statuses: STATUS_ORDER.map((status) => ({
+      name: status,
+      count: statusCounts.get(status.toLowerCase()) ?? 0,
+      colour: STATUS_BAR_COLOUR[status.toLowerCase()] ?? 'bg-muted-foreground',
+    })),
+  }
+}
 
 const PRIORITIES = [
   { value: 'normal', label: 'Normal' },
@@ -542,6 +629,179 @@ function NewComplaintForm({
   )
 }
 
+/** Ward health at a glance. Purely derived from the rows already fetched —
+ *  no extra request — so it summarises the current page of results. */
+function ComplaintStatsPanel({
+  stats,
+  total,
+  filtered,
+  onToggleFilter,
+}: {
+  stats: ComplaintStats
+  /** Rows matching this ward in the CMS; may exceed what was fetched. */
+  total: number
+  filtered: boolean
+  onToggleFilter: () => void
+}) {
+  const overdueShare = stats.total > 0
+    ? Math.round((stats.overdue72h / stats.total) * 100)
+    : 0
+  const maxCategory = stats.categories[0]?.count ?? 1
+  const truncated = total > stats.total
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Open
+            </p>
+            <p className="text-2xl font-bold mt-1">
+              {stats.open}
+              <span className="text-sm font-normal text-muted-foreground">
+                {' '}/ {stats.total}
+              </span>
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Not yet closed or resolved
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card
+          className={filtered ? 'ring-2 ring-orange-500' : undefined}
+        >
+          <CardContent className="p-4">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Needs escalation
+            </p>
+            <p className="text-2xl font-bold mt-1 text-orange-600">
+              {stats.needsEscalation}
+            </p>
+            <button
+              type="button"
+              onClick={onToggleFilter}
+              disabled={stats.needsEscalation === 0}
+              className="mt-1 text-xs font-medium underline-offset-2 hover:underline disabled:opacity-50 disabled:no-underline"
+            >
+              {filtered ? 'Show all complaints' : 'Show only these'}
+            </button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Overdue 72h+
+            </p>
+            <p className="text-2xl font-bold mt-1">
+              {stats.overdue72h}
+              <span className="text-sm font-normal text-muted-foreground">
+                {' '}({overdueShare}%)
+              </span>
+            </p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full bg-orange-500"
+                style={{ width: `${overdueShare}%` }}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Median age
+            </p>
+            <p className="text-2xl font-bold mt-1">
+              {stats.medianAgeDays === null
+                ? '—'
+                : `${stats.medianAgeDays.toFixed(1)}d`}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {stats.urgent} escalated urgent
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Most reported</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {stats.categories.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No data yet.</p>
+            ) : (
+              stats.categories.map(({ name, count }) => (
+                <div key={name} className="space-y-1">
+                  <div className="flex items-baseline justify-between gap-2 text-xs">
+                    <span className="truncate">{name}</span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {count}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full bg-primary"
+                      style={{ width: `${(count / maxCategory) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">By status</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
+              {stats.statuses.map(({ name, count, colour }) =>
+                count > 0 ? (
+                  <div
+                    key={name}
+                    className={colour}
+                    style={{ width: `${(count / stats.total) * 100}%` }}
+                    title={`${name}: ${count}`}
+                  />
+                ) : null,
+              )}
+            </div>
+            <ul className="space-y-1">
+              {stats.statuses.map(({ name, count, colour }) => (
+                <li
+                  key={name}
+                  className="flex items-center justify-between text-xs"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${colour}`} />
+                    {name}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {count}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {truncated && (
+              <p className="pt-1 text-xs text-muted-foreground">
+                Figures cover the newest {stats.total} of {total} complaints in
+                this ward.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}
+
 function ComplaintReplies({ complaintId }: { complaintId: number }) {
   const [replies, setReplies] = useState<ReportReply[]>([])
   const [loading, setLoading] = useState(true)
@@ -723,6 +983,8 @@ export default function ComplaintsPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [selectedComplaint, setSelectedComplaint] = useState<number | null>(null)
   const [activeTab, setActiveTab] = useState<ComplaintGroup>('individual')
+  const [escalationOnly, setEscalationOnly] = useState(false)
+  const [showStats, setShowStats] = useState(true)
   const [showNewForm, setShowNewForm] = useState(false)
   const [escalatingId, setEscalatingId] = useState<number | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -805,11 +1067,23 @@ export default function ComplaintsPage() {
     individual: complaints.filter((c) => complaintGroup(c) === 'individual'),
     cluster: complaints.filter((c) => complaintGroup(c) === 'cluster'),
   }
-  const visibleComplaints = complaintsByTab[activeTab]
+
+  // "Show only these" narrows the active tab to complaints that are past the
+  // escalation window and still open — the ones a councillor can act on now.
+  const visibleComplaints = escalationOnly
+    ? complaintsByTab[activeTab].filter(isEscalatable)
+    : complaintsByTab[activeTab]
+
+  const stats = computeComplaintStats(complaints)
 
   const switchTab = (tab: ComplaintGroup) => {
     setActiveTab(tab)
     // A complaint expanded in one tab must not stay expanded in the other.
+    setSelectedComplaint(null)
+  }
+
+  const toggleEscalationFilter = () => {
+    setEscalationOnly((on) => !on)
     setSelectedComplaint(null)
   }
 
@@ -911,6 +1185,32 @@ export default function ComplaintsPage() {
       )}
 
       {complaints.length > 0 && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowStats((on) => !on)}
+            aria-expanded={showStats}
+            className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            <BarChart3 size={14} />
+            Ward overview
+            <ChevronDown
+              size={14}
+              className={`transition-transform ${showStats ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {showStats && (
+            <ComplaintStatsPanel
+              stats={stats}
+              total={data?.total ?? stats.total}
+              filtered={escalationOnly}
+              onToggleFilter={toggleEscalationFilter}
+            />
+          )}
+        </div>
+      )}
+
+      {complaints.length > 0 && (
         <div
           role="tablist"
           aria-label="Complaint type"
@@ -948,18 +1248,41 @@ export default function ComplaintsPage() {
         </div>
       )}
 
+      {escalationOnly && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Badge className="gap-1 bg-orange-500 text-white hover:bg-orange-500">
+            <ArrowUpCircle size={12} /> Needs escalation
+          </Badge>
+          <span className="text-muted-foreground">
+            {visibleComplaints.length} in {activeTab}
+          </span>
+          <Button variant="ghost" size="sm" onClick={toggleEscalationFilter}>
+            <X size={12} className="mr-1" /> Clear
+          </Button>
+        </div>
+      )}
+
       {complaints.length > 0 && visibleComplaints.length === 0 && (
         <Card>
           <CardContent className="p-6 text-center space-y-2">
             <EmptyIcon size={32} className="mx-auto text-muted-foreground" />
             <p className="font-medium">
-              No {activeTab} complaints in ward {data?.ward}
+              {escalationOnly
+                ? `Nothing to escalate in ${activeTab}`
+                : `No ${activeTab} complaints in ward ${data?.ward}`}
             </p>
             <p className="text-sm text-muted-foreground">
-              {activeTab === 'cluster'
-                ? 'Cluster complaints are the ones you log here through ECoP.'
-                : 'Individual complaints come from residents via the CMS app, website, phone, or WhatsApp.'}
+              {escalationOnly
+                ? 'Every complaint here is either already escalated, closed, or still within the 72-hour window.'
+                : activeTab === 'cluster'
+                  ? 'Cluster complaints are the ones you log here through ECoP.'
+                  : 'Individual complaints come from residents via the CMS app, website, phone, or WhatsApp.'}
             </p>
+            {escalationOnly && (
+              <Button variant="outline" size="sm" onClick={toggleEscalationFilter}>
+                Show all {activeTab} complaints
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
