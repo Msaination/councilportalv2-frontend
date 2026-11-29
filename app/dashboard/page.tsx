@@ -18,6 +18,7 @@ import {
   Download,
   FileWarning,
   FolderOpen,
+  Lock,
   MapPin,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -95,6 +96,57 @@ function HealthTile({
   )
 }
 
+/** A resource folder on the dashboard.
+ *
+ *  Locked folders are shown rather than hidden: a committee you are not a
+ *  member of should explain itself, not vanish. The reason is carried in
+ *  `title` so it is available on hover *and* to a screen reader, and not only
+ *  to a sighted mouse user.
+ */
+function ResourceTile({ category }: { category: Category }) {
+  const locked = !category.can_view
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="font-medium">{category.title}</h3>
+        {locked && (
+          <Lock size={14} className="mt-0.5 shrink-0 text-red-500" />
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground mt-1">
+        {category.total_file_count} file
+        {category.total_file_count === 1 ? '' : 's'}
+      </p>
+      {locked && (
+        <p className="text-[11px] text-red-600/80 mt-1">
+          You are not a member of this committee
+        </p>
+      )}
+    </>
+  )
+
+  if (locked) {
+    return (
+      <div
+        aria-disabled="true"
+        title="Access denied — you are not a member of this committee"
+        className="cursor-not-allowed rounded-lg border border-red-200 bg-red-50/50 p-4 transition-colors hover:border-red-300 hover:bg-red-50 dark:border-red-900/40 dark:bg-red-950/20 dark:hover:bg-red-950/30"
+      >
+        {body}
+      </div>
+    )
+  }
+
+  return (
+    <Link
+      href={`/dashboard/collections/${category.slug}`}
+      className="block rounded-lg border p-4 transition-colors hover:bg-accent"
+    >
+      {body}
+    </Link>
+  )
+}
+
 /** "Today" / "Tomorrow" / "in 5 days" — helps users scan the list fast. */
 function relativeDay(iso: string): string {
   const start = new Date(iso)
@@ -154,7 +206,9 @@ export default function DashboardPage() {
         setCanViewHealth(showHealth)
         const [healthData, catData, meetingData] = await Promise.all([
           showHealth ? fetchDocumentHealth() : Promise.resolve(null),
-          fetchRootCategories(),
+          // Locked committees are requested too, so the grid can show them as
+          // denied rather than omit them.
+          fetchRootCategories({ includeLocked: true }),
           fetchMeetings('all'),
         ])
         setHealth(healthData)
@@ -432,26 +486,24 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
       
-      {/* Resources */}
+      {/* Resources — every committee is listed so the ones you cannot open
+          explain themselves instead of quietly disappearing. */}
       <Card id="resources">
         <CardHeader>
           <CardTitle className="text-lg font-semibold">Resources</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/dashboard/collections/${cat.slug}`}
-                className="block p-4 border rounded-lg hover:bg-accent transition-colors"
-              >
-                <h3 className="font-medium">{cat.title}</h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {cat.total_file_count} files
-                </p>
-              </Link>
-            ))}
-          </div>
+          {categories.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No resource folders yet.
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {categories.map((cat) => (
+                <ResourceTile key={cat.id} category={cat} />
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 

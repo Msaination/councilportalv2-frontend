@@ -391,8 +391,18 @@ export async function fetchContentTypes(): Promise<ContentTypeMap> {
 
 // ─── Category endpoints ─────────────────────────────────────
 
-export async function fetchRootCategories(): Promise<Category[]> {
-  return apiFetch<Category[]>('/api/categories/')
+/**
+ * Root resource categories.
+ *
+ * Defaults to only the ones the caller may open. Pass `includeLocked` to
+ * receive every published root with `can_view` set, for surfaces that show
+ * denied committees as locked instead of hiding them.
+ */
+export async function fetchRootCategories(
+  { includeLocked = false }: { includeLocked?: boolean } = {},
+): Promise<Category[]> {
+  const query = includeLocked ? '?include_locked=1' : ''
+  return apiFetch<Category[]>(`/api/categories/${query}`)
 }
 
 export async function fetchCategory(slug: string): Promise<Category & {
