@@ -15,6 +15,7 @@ import { useAuth } from '@/components/auth-provider'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { FileCard } from '@/components/file-card'
 import { FileDropzone } from '@/components/file-dropzone'
+import { PhotoGallery } from '@/components/photo-gallery'
 import { FolderOpen, FolderPlus, Lock, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { Card, CardContent } from '@/components/ui/card'
@@ -165,6 +166,9 @@ export default function CollectionPage() {
   const folderFiles = category?.files ?? []
   const allSelected = folderFiles.length > 0 &&
     folderFiles.every((file) => selectedIds.has(file.id))
+  // A folder of nothing but pictures is an album, not a filing cabinet.
+  const isGallery = folderFiles.length > 0 &&
+    folderFiles.every((file) => file.preview_kind === 'image')
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(
@@ -376,7 +380,7 @@ export default function CollectionPage() {
       <section>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <h2 className="text-lg font-semibold">
-            Files ({category.total_file_count || 0})
+            {isGallery ? 'Photos' : 'Files'} ({category.total_file_count || 0})
           </h2>
           {canManage && folderFiles.length > 0 && (
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -392,6 +396,15 @@ export default function CollectionPage() {
           )}
         </div>
         {category.files && category.files.length > 0 ? (
+          isGallery ? (
+            <PhotoGallery
+              files={category.files}
+              selectable={canManage}
+              selectedIds={selectedIds}
+              onSelectChange={toggleSelected}
+              onDelete={canManage ? (id) => void removeFiles([id]) : undefined}
+            />
+          ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {category.files.map((file) => (
             <FileCard
@@ -405,6 +418,7 @@ export default function CollectionPage() {
           />
             ))}
           </div>
+          )
         ) : (
           <p className="text-sm text-muted-foreground">No files in this folder.</p>
         )}
