@@ -175,12 +175,19 @@ export function PhotoGallery({
           onClick={close}
         >
           <div className="flex items-center justify-between gap-3 p-3 text-white">
-            <p className="truncate text-sm">
-              {current.title}
-              <span className="ml-2 text-white/50">
-                {(openIndex ?? 0) + 1} / {files.length}
-              </span>
-            </p>
+            <div className="min-w-0">
+              <p className="truncate text-sm">
+                {current.title}
+                <span className="ml-2 text-white/50">
+                  {(openIndex ?? 0) + 1} / {files.length}
+                </span>
+              </p>
+              {current.caption && (
+                <p className="truncate text-xs text-white/60">
+                  {current.caption}
+                </p>
+              )}
+            </div>
             <div className="flex items-center gap-1">
               <Button
                 variant="ghost"

@@ -105,8 +105,21 @@ function HealthTile({
  */
 function ResourceTile({ category }: { category: Category }) {
   const locked = !category.can_view
+  // A gallery tile shows a photograph; a plain folder keeps its text header.
+  const cover = !locked && category.is_gallery ? category.cover_url : null
   const body = (
     <>
+      {cover && (
+        <div className="-mx-4 -mt-4 mb-3 overflow-hidden rounded-t-lg">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            className="h-28 w-full object-cover"
+          />
+        </div>
+      )}
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-medium">{category.title}</h3>
         {locked && (
@@ -114,7 +127,7 @@ function ResourceTile({ category }: { category: Category }) {
         )}
       </div>
       <p className="text-xs text-muted-foreground mt-1">
-        {category.total_file_count} file
+        {category.total_file_count} {category.is_gallery ? 'photo' : 'file'}
         {category.total_file_count === 1 ? '' : 's'}
       </p>
       {locked && (

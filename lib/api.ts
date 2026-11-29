@@ -232,6 +232,10 @@ export interface Category {
   file_count: number
   total_file_count: number
   can_view: boolean
+  /** Folder is rendered as a photo album, not a list of file cards. */
+  is_gallery: boolean
+  /** Tile image: the chosen cover photo, else the first image in the folder. */
+  cover_url: string | null
   /** Enclosing folders, outermost first. Detail responses only. */
   breadcrumbs?: CategoryCrumb[]
 }
@@ -241,6 +245,8 @@ export interface StoredFile {
   title: string
   slug: string
   description: string
+  /** Short line under the photo in a gallery; empty for ordinary files. */
+  caption: string
   storage: 'local' | 'external'
   local_file: string
   external_url: string

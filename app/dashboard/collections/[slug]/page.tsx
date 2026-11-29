@@ -34,8 +34,20 @@ export const dynamic = 'force-dynamic'
  */
 function SubfolderTile({ category }: { category: Category }) {
   const locked = !category.can_view
+  const cover = !locked && category.is_gallery ? category.cover_url : null
   const body = (
     <>
+      {cover && (
+        <div className="-mx-4 -mt-4 mb-3 overflow-hidden rounded-t-xl">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            className="h-24 w-full object-cover"
+          />
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <FolderOpen size={20} className="text-muted-foreground" />
         <span className="font-medium">{category.title}</span>
@@ -46,7 +58,7 @@ function SubfolderTile({ category }: { category: Category }) {
       <p className="text-xs text-muted-foreground mt-1">
         {locked
           ? 'Access restricted'
-          : `${category.total_file_count} file${category.total_file_count === 1 ? '' : 's'}`}
+          : `${category.total_file_count} ${category.is_gallery ? 'photo' : 'file'}${category.total_file_count === 1 ? '' : 's'}`}
       </p>
     </>
   )
@@ -166,9 +178,13 @@ export default function CollectionPage() {
   const folderFiles = category?.files ?? []
   const allSelected = folderFiles.length > 0 &&
     folderFiles.every((file) => selectedIds.has(file.id))
-  // A folder of nothing but pictures is an album, not a filing cabinet.
-  const isGallery = folderFiles.length > 0 &&
-    folderFiles.every((file) => file.preview_kind === 'image')
+  // The flag is the intent; the all-images fallback keeps folders from
+  // before the flag existed rendering sensibly.
+  const isGallery = Boolean(
+    category?.is_gallery ||
+    (folderFiles.length > 0 &&
+      folderFiles.every((file) => file.preview_kind === 'image')),
+  )
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(
