@@ -78,7 +78,7 @@ export default function CategoryPage() {
       <div className="mb-6">
         <Link href="/" className="flex items-center text-sm text-muted-foreground hover:text-foreground mb-2">
           <ArrowLeft size={16} className="mr-1" />
-          Back to portal
+          Back
         </Link>
         <h1 className="text-2xl font-bold text-foreground">{category.title}</h1>
         {category.description && (
