@@ -119,7 +119,7 @@ function ResourceTile({ category }: { category: Category }) {
       </p>
       {locked && (
         <p className="text-[11px] text-red-600/80 mt-1">
-          You are not a member of this committee
+          Access restricted
         </p>
       )}
     </>
