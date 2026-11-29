@@ -45,8 +45,14 @@ export function fileExtension(filename: string): string {
  * dropzone can reject unsupported files before uploading them.
  */
 export const ALLOWED_UPLOAD_EXTENSIONS = new Set([
-  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
-  'txt', 'csv', 'zip', 'rar', '7z',
+  // Microsoft Word, including macro-enabled and template variants
+  'doc', 'docx', 'docm', 'dot', 'dotx', 'dotm',
+  // Microsoft Excel, including macro-enabled and template variants
+  'xls', 'xlsx', 'xlsm', 'xlsb', 'xlt', 'xltx', 'xltm',
+  // Microsoft PowerPoint, including slide shows and templates
+  'ppt', 'pptx', 'pptm', 'pot', 'potx', 'potm', 'pps', 'ppsx', 'ppsm',
+  'xml',
+  'pdf', 'txt', 'csv', 'zip', 'rar', '7z',
   'png', 'jpg', 'jpeg', 'gif', 'webp',
   'mp3', 'wav', 'ogg', 'mp4', 'webm',
 ])
