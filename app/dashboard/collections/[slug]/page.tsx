@@ -12,9 +12,10 @@ import {
   canManageContent, type Category, type StoredFile,
 } from '@/lib/api'
 import { useAuth } from '@/components/auth-provider'
+import { Breadcrumbs } from '@/components/breadcrumbs'
 import { FileCard } from '@/components/file-card'
 import { FileDropzone } from '@/components/file-dropzone'
-import { ArrowLeft, FolderOpen, FolderPlus, Lock, Trash2 } from 'lucide-react'
+import { FolderOpen, FolderPlus, Lock, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -252,11 +253,8 @@ export default function CollectionPage() {
 
   return (
     <div className="p-6 space-y-6">
-      {/* Back */}
-      <Link href="/dashboard#resources" className="flex items-center text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft size={16} className="mr-1" />
-        Dashboard
-      </Link>
+      {/* Trail */}
+      <Breadcrumbs category={category} />
 
       {/* Header */}
       <div className="flex items-start justify-between gap-4">

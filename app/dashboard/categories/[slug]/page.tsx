@@ -8,10 +8,10 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { fetchCategory, type Category, type StoredFile } from '@/lib/api'
+import { Breadcrumbs } from '@/components/breadcrumbs'
 import { CategoryTree } from '@/components/category-tree'
 import { FileCard } from '@/components/file-card'
-import { ArrowLeft, FolderOpen } from 'lucide-react'
-import Link from 'next/link'
+import { FolderOpen } from 'lucide-react'
 
 // Disable prerendering — useParams() requires runtime context
 export const dynamic = 'force-dynamic'
@@ -76,10 +76,7 @@ export default function CategoryPage() {
   return (
     <div className="max-w-4xl mx-auto p-6">
       <div className="mb-6">
-        <Link href="/dashboard#resources" className="flex items-center text-sm text-muted-foreground hover:text-foreground mb-2">
-          <ArrowLeft size={16} className="mr-1" />
-          Dashboard
-        </Link>
+        <Breadcrumbs category={category} />
         <h1 className="text-2xl font-bold text-foreground">{category.title}</h1>
         {category.description && (
           <p className="text-muted-foreground mt-2">{category.description}</p>

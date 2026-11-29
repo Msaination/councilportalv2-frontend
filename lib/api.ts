@@ -213,6 +213,14 @@ async function apiFetch<T>(
 
 // ─── Typed API functions ─────────────────────────────────────
 
+export interface CategoryCrumb {
+  id: number
+  title: string
+  slug: string
+  /** False when the folder is closed to the caller: show it, don't link it. */
+  can_view: boolean
+}
+
 export interface Category {
   id: number
   title: string
@@ -224,6 +232,8 @@ export interface Category {
   file_count: number
   total_file_count: number
   can_view: boolean
+  /** Enclosing folders, outermost first. Detail responses only. */
+  breadcrumbs?: CategoryCrumb[]
 }
 
 export interface StoredFile {
