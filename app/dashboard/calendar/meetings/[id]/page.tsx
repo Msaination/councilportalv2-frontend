@@ -110,18 +110,34 @@ export default function MeetingDetailPage() {
         </CardContent>
       </Card>
 
-      {(meeting.file_title || meeting.category_title) && (
+      {(meeting.attachments?.length > 0 || meeting.category_title) && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Related content</CardTitle>
+            <CardTitle className="text-base">
+              {meeting.attachments?.length > 1
+                ? `Documents (${meeting.attachments.length})`
+                : 'Related content'}
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            <Link
-              href={meetingHref(meeting)}
-              className="text-primary hover:underline"
-            >
-              {meetingLinkLabel(meeting)}
-            </Link>
+          <CardContent className="space-y-1.5">
+            {meeting.attachments?.length > 0 ? (
+              meeting.attachments.map((attachment) => (
+                <Link
+                  key={attachment.id}
+                  href={`/dashboard/assets/${attachment.id}`}
+                  className="block text-primary hover:underline"
+                >
+                  {attachment.title}
+                </Link>
+              ))
+            ) : (
+              <Link
+                href={meetingHref(meeting)}
+                className="text-primary hover:underline"
+              >
+                {meetingLinkLabel(meeting)}
+              </Link>
+            )}
           </CardContent>
         </Card>
       )}

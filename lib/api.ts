@@ -942,6 +942,10 @@ export interface Meeting {
   category: number | null
   category_title: string | null
   category_slug: string | null
+  /** Every document attached to the meeting, oldest first. */
+  attachments: { id: number; title: string }[]
+  /** First attachment — kept so existing links keep working now that a
+   *  meeting can hold several documents. */
   file: number | null
   file_title: string | null
   attendees: number[]
