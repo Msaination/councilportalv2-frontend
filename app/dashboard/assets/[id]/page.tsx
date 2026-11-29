@@ -192,7 +192,9 @@ export default function FileDetailPage() {
           <div>
             <h1 className="text-2xl font-bold">{file.title}</h1>
             <div className="flex items-center gap-3 mt-2 text-sm text-muted-foreground">
-              <Badge variant="secondary">{file.preview_kind}</Badge>
+              <Badge variant="secondary" className="uppercase">
+                {file.extension || file.preview_kind}
+              </Badge>
               <span>•</span>
               <span>{formatFileSize(file.filesize)}</span>
               <span>•</span>

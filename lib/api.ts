@@ -251,6 +251,8 @@ export interface StoredFile {
   created: string
   modified: string
   preview_kind: 'pdf' | 'image' | 'audio' | 'video' | 'download'
+  /** Lower-case extension without the dot; titles carry no extension. */
+  extension: string
   can_download: boolean
   rating_avg: number | null
   rating_count: number
@@ -694,6 +696,7 @@ export interface SharedLinkFile {
   filesize: number
   mime_type: string
   preview_kind: 'pdf' | 'image' | 'audio' | 'video' | 'download'
+  extension?: string
 }
 
 export interface SharedLink {

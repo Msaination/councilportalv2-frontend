@@ -9,7 +9,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import type { StoredFile } from '@/lib/api'
 import { downloadFile, downloadFileBlob } from '@/lib/api'
-import { getPreviewKind, formatFileSize } from '@/lib/file-types'
+import { formatFileSize } from '@/lib/file-types'
+import { FileTypeBadge } from '@/components/file-type-badge'
 import { Download, Star, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,7 +30,6 @@ export function FileCard({
   file, selectable = false, selected = false, onSelectChange,
   onDelete, deleting = false,
 }: Props) {
-  const kind = getPreviewKind(file.local_file || file.external_url)
   const [downloading, setDownloading] = useState(false)
 
   const handleDownload = async () => {
@@ -91,7 +91,7 @@ export function FileCard({
       </CardHeader>
       <CardContent>
         <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
-          <span className="uppercase">{kind}</span>
+          <FileTypeBadge extension={file.extension} showLabel size={13} />
           <span>•</span>
           <span>{formatFileSize(file.filesize)}</span>
           <span>•</span>
