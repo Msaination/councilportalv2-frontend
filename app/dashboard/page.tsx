@@ -50,7 +50,10 @@ const HEALTH_TONE = {
 } as const
 
 /** One health figure. These report gaps, so a zero is a good result — the
- *  card stays neutral rather than celebratory or alarming. */
+ *  card stays neutral rather than celebratory or alarming.
+ *
+ *  `value` may be null: a committee-scoped viewer is not shown portal-wide
+ *  figures at all, which is a different statement from "zero". */
 function HealthTile({
   label,
   value,
@@ -60,7 +63,7 @@ function HealthTile({
   icon,
 }: {
   label: string
-  value: number
+  value: number | null
   hint: string
   href?: string
   tone: keyof typeof HEALTH_TONE
@@ -72,7 +75,9 @@ function HealthTile({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground">{label}</p>
-          <p className={`text-3xl font-bold ${toneClasses.value}`}>{value}</p>
+          <p className={`text-3xl font-bold ${toneClasses.value}`}>
+            {value === null ? '—' : value}
+          </p>
           <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
         </div>
         <div className={`shrink-0 rounded-lg p-2 ${toneClasses.icon}`}>
@@ -82,7 +87,7 @@ function HealthTile({
     </CardContent>
   )
 
-  if (!href) return <Card>{body}</Card>
+  if (!href || value === null) return <Card>{body}</Card>
   return (
     <Link href={href} className="block rounded-xl transition-shadow hover:shadow-md">
       <Card className="h-full">{body}</Card>
@@ -131,7 +136,7 @@ export default function DashboardPage() {
   const [health, setHealth] = useState<DocumentHealth | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [meetings, setMeetings] = useState<Meeting[]>([])
-  const [canViewStats, setCanViewStats] = useState(false)
+  const [canViewHealth, setCanViewHealth] = useState(false)
   const router = useRouter()
   const [loading, setLoading] = useState(true)
 
@@ -143,9 +148,12 @@ export default function DashboardPage() {
           router.push('/login')
           return
         }
-        setCanViewStats(me.is_staff)
+        // Health is open to staff (whole portal) and committee owners (their
+        // own committees), so the gate is the capability, not is_staff.
+        const showHealth = me.capabilities.view_document_health
+        setCanViewHealth(showHealth)
         const [healthData, catData, meetingData] = await Promise.all([
-          me.is_staff ? fetchDocumentHealth() : Promise.resolve(null),
+          showHealth ? fetchDocumentHealth() : Promise.resolve(null),
           fetchRootCategories(),
           fetchMeetings('all'),
         ])
@@ -195,13 +203,22 @@ export default function DashboardPage() {
     <div className="p-6 space-y-6">
       {/* Document Management health — ECoP's core function.
           Complaints are an integration and are deliberately absent here. */}
-      {canViewStats && health && (
+      {canViewHealth && health && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold">Document Management</h2>
+              <h2 className="text-lg font-semibold">
+                Document Management
+                {health.scope === 'committee' && (
+                  <Badge variant="secondary" className="ml-2 align-middle text-[10px]">
+                    Your committees
+                  </Badge>
+                )}
+              </h2>
               <p className="text-sm text-muted-foreground">
-                What still needs attention in the records.
+                {health.scope === 'committee'
+                  ? 'What still needs attention in your committees’ records.'
+                  : 'What still needs attention in the records.'}
               </p>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -218,8 +235,14 @@ export default function DashboardPage() {
             <HealthTile
               label="Unfiled documents"
               value={health.health.unfiled_documents}
-              hint="Not in any folder, so hard to browse"
-              href="/dashboard/files"
+              hint={
+                health.health.unfiled_documents === null
+                  ? 'Not shown for a committee view'
+                  : 'Not in any folder, so hard to browse'
+              }
+              href={health.health.unfiled_documents === null
+                ? undefined
+                : '/dashboard/files'}
               tone="amber"
               icon={<FileWarning size={22} />}
             />
@@ -280,7 +303,7 @@ export default function DashboardPage() {
                     ))}
                   </ul>
                 )}
-                {health.unassigned.documents > 0 && (
+                {health.unassigned && health.unassigned.documents > 0 && (
                   <p className="mt-2 pt-2 border-t text-xs text-muted-foreground">
                     {health.unassigned.documents} documents are not assigned to
                     any committee.

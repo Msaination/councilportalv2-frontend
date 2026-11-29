@@ -281,6 +281,9 @@ export interface Capabilities {
   share_files: boolean
   edit_employee_numbers: boolean
   manage_access: boolean
+  /** Staff and committee owners may open the Document Management health
+   *  panel; owners see a report scoped to their own committees. */
+  view_document_health: boolean
 }
 
 export interface ActiveTeam {
@@ -324,6 +327,8 @@ export interface StatsSummary {
  *  intentionally carries no complaint/CMS figures. */
 export interface DocumentHealth {
   generated_at: string
+  /** `all` for staff, `committee` for a committee owner. */
+  scope: 'all' | 'committee'
   totals: {
     documents: number
     categories: number
@@ -332,7 +337,8 @@ export interface DocumentHealth {
     storage_bytes: number
   }
   health: {
-    unfiled_documents: number
+    /** null for a committee-scoped viewer: the figure is portal-wide. */
+    unfiled_documents: number | null
     empty_categories: number
     meetings_without_records: number
     never_downloaded: number
@@ -366,7 +372,7 @@ export interface DocumentHealth {
     categories: number
     meetings: number
   }[]
-  unassigned: { documents: number; categories: number }
+  unassigned: { documents: number; categories: number } | null
   /** Earliest recorded download, or null when DownloadLog has never been
    *  written — lets the UI distinguish "no downloads" from "no history". */
   download_history_since: string | null
