@@ -236,6 +236,8 @@ export interface Category {
   is_gallery: boolean
   /** Tile image: the chosen cover photo, else the first image in the folder. */
   cover_url: string | null
+  /** Id of the chosen cover photo, or null when none was set. */
+  cover_file_id: number | null
   /** Enclosing folders, outermost first. Detail responses only. */
   breadcrumbs?: CategoryCrumb[]
 }
@@ -525,6 +527,27 @@ export async function createCategory(
 /** Delete a resource category and its contents. Requires admin/staff on the backend. */
 export async function deleteCategory(slug: string): Promise<void> {
   await apiFetch(`/api/categories/${slug}/`, { method: 'DELETE' })
+}
+
+/**
+ * Set the folder's gallery flag and/or cover photo.
+ *
+ * Narrow on purpose: titles and ACL are edited in Django admin, where their
+ * consequences are visible. This exists so a cover can be chosen while
+ * looking at the photographs.
+ */
+export async function updateCategoryPresentation(
+  slug: string,
+  input: { isGallery?: boolean; coverFileId?: number | null },
+): Promise<Category> {
+  const body: Record<string, unknown> = {}
+  if (input.isGallery !== undefined) body.is_gallery = input.isGallery
+  if (input.coverFileId !== undefined) body.cover_file = input.coverFileId
+
+  return apiFetch<Category>(`/api/categories/${slug}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  })
 }
 
 /** Download a local file's bytes with JWT auth (endpoint streams, not JSON). */

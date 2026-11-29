@@ -9,7 +9,8 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import {
   fetchCategory, uploadFile, createCategory, deleteFile, deleteFiles,
-  canManageContent, type Category, type StoredFile,
+  canManageContent, updateCategoryPresentation,
+  type Category, type StoredFile,
 } from '@/lib/api'
 import { useAuth } from '@/components/auth-provider'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -190,6 +191,21 @@ export default function CollectionPage() {
     setSelectedIds(
       checked ? new Set(folderFiles.map((file) => file.id)) : new Set(),
     )
+  }
+
+  /** Make a photo the folder's cover, then reflect the new URL locally. */
+  const setCover = async (fileId: number) => {
+    if (!canManage || !category) return
+    setActionError(null)
+    try {
+      const updated = await updateCategoryPresentation(slug, {
+        coverFileId: fileId,
+      })
+      setCategory((prev) =>
+        prev ? { ...prev, cover_url: updated.cover_url } : prev)
+    } catch (err) {
+      setActionError((err as Error).message)
+    }
   }
 
   /** Delete one or many files after confirmation, then drop them locally. */
@@ -419,6 +435,8 @@ export default function CollectionPage() {
               selectedIds={selectedIds}
               onSelectChange={toggleSelected}
               onDelete={canManage ? (id) => void removeFiles([id]) : undefined}
+              onSetCover={canManage ? setCover : undefined}
+              coverId={category.cover_file_id}
             />
           ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

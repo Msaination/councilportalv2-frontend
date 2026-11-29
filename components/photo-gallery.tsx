@@ -16,7 +16,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   downloadFile, downloadFileBlob, type StoredFile,
 } from '@/lib/api'
-import { Download, Loader2, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Download, Loader2, X, ChevronLeft, ChevronRight, ImagePlus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -33,6 +33,10 @@ interface Props {
   onSelectChange?: (id: number, checked: boolean) => void
   /** Show a per-photo delete button when the caller allows it. */
   onDelete?: (id: number) => void
+  /** Offer "Set as cover" for this photo; omitted when the caller may not. */
+  onSetCover?: (id: number) => Promise<void> | void
+  /** Id of the current cover, so the button can show its state. */
+  coverId?: number | null
 }
 
 export function PhotoGallery({
@@ -41,6 +45,8 @@ export function PhotoGallery({
   selectedIds,
   onSelectChange,
   onDelete,
+  onSetCover,
+  coverId = null,
 }: Props) {
   // Index into `files` of the photo being viewed, or null when closed.
   const [openIndex, setOpenIndex] = useState<number | null>(null)
@@ -189,6 +195,21 @@ export function PhotoGallery({
               )}
             </div>
             <div className="flex items-center gap-1">
+              {onSetCover && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-white hover:bg-white/10"
+                  disabled={current.id === coverId}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void onSetCover(current.id)
+                  }}
+                >
+                  <ImagePlus size={15} className="mr-1" />
+                  {current.id === coverId ? 'Cover' : 'Set as cover'}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
