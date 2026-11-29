@@ -6,7 +6,9 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { fetchStatsSummary, type StatsSummary } from '@/lib/api'
+import {
+  fetchDocumentHealth, type DocumentHealth,
+} from '@/lib/api'
 import { fetchRootCategories, checkJwtAuth, fetchMeetings, type Category, type Meeting } from '@/lib/api'
 import { isoDay } from '@/lib/meetings'
 import {
@@ -14,15 +16,79 @@ import {
   CalendarDays,
   Clock,
   Download,
-  FileImage,
+  FileWarning,
+  FolderOpen,
   MapPin,
-  TrendingUp,
-  Upload,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
+
+/** Human-readable storage size for the Document Management header. */
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`
+}
+
+const HEALTH_TONE = {
+  amber: {
+    icon: 'bg-amber-100 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400',
+    value: 'text-amber-700 dark:text-amber-400',
+  },
+  slate: {
+    icon: 'bg-muted text-muted-foreground',
+    value: 'text-foreground',
+  },
+} as const
+
+/** One health figure. These report gaps, so a zero is a good result — the
+ *  card stays neutral rather than celebratory or alarming. */
+function HealthTile({
+  label,
+  value,
+  hint,
+  href,
+  tone,
+  icon,
+}: {
+  label: string
+  value: number
+  hint: string
+  href?: string
+  tone: keyof typeof HEALTH_TONE
+  icon: React.ReactNode
+}) {
+  const toneClasses = HEALTH_TONE[tone]
+  const body = (
+    <CardContent className="p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className={`text-3xl font-bold ${toneClasses.value}`}>{value}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+        </div>
+        <div className={`shrink-0 rounded-lg p-2 ${toneClasses.icon}`}>
+          {icon}
+        </div>
+      </div>
+    </CardContent>
+  )
+
+  if (!href) return <Card>{body}</Card>
+  return (
+    <Link href={href} className="block rounded-xl transition-shadow hover:shadow-md">
+      <Card className="h-full">{body}</Card>
+    </Link>
+  )
+}
 
 /** "Today" / "Tomorrow" / "in 5 days" — helps users scan the list fast. */
 function relativeDay(iso: string): string {
@@ -58,7 +124,11 @@ function timeRange(meeting: Meeting): string {
 }
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState<StatsSummary | null>(null)
+  // `stats` (the old download/upload summary) was superseded by the
+  // Document Management health report and is no longer fetched: its only
+  // consumers — "Top File" and "Most Downloaded" — always rendered nothing
+  // because DownloadLog has never been written.
+  const [health, setHealth] = useState<DocumentHealth | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [canViewStats, setCanViewStats] = useState(false)
@@ -74,12 +144,12 @@ export default function DashboardPage() {
           return
         }
         setCanViewStats(me.is_staff)
-        const [statsData, catData, meetingData] = await Promise.all([
-          me.is_staff ? fetchStatsSummary() : Promise.resolve(null),
+        const [healthData, catData, meetingData] = await Promise.all([
+          me.is_staff ? fetchDocumentHealth() : Promise.resolve(null),
           fetchRootCategories(),
           fetchMeetings('all'),
         ])
-        setStats(statsData)
+        setHealth(healthData)
         setCategories(catData)
         setMeetings(meetingData.slice(0, 3))
       } catch (e) {
@@ -123,75 +193,133 @@ export default function DashboardPage() {
 
   return (
     <div className="p-6 space-y-6">
-      {/* Stats cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {canViewStats && (
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Downloads</p>
-                <p className="text-3xl font-bold">{stats?.total_downloads ?? 0}</p>
-              </div>
-              <div className="p-2 bg-blue-100 dark:bg-blue-900/20 rounded-lg">
-                <Download size={24} className="text-blue-600 dark:text-blue-400" />
-              </div>
+      {/* Document Management health — ECoP's core function.
+          Complaints are an integration and are deliberately absent here. */}
+      {canViewStats && health && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-semibold">Document Management</h2>
+              <p className="text-sm text-muted-foreground">
+                What still needs attention in the records.
+              </p>
             </div>
-          </CardContent>
-        </Card>
-        )}
+            <p className="text-xs text-muted-foreground">
+              {health.totals.documents} documents ·{' '}
+              {health.totals.categories} folders ·{' '}
+              {health.totals.meetings} meetings
+              {health.totals.storage_bytes > 0 && (
+                <> · {formatBytes(health.totals.storage_bytes)}</>
+              )}
+            </p>
+          </div>
 
-        {canViewStats && (
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Uploads</p>
-                <p className="text-3xl font-bold">{stats?.total_uploads ?? 0}</p>
-              </div>
-              <div className="p-2 bg-green-100 dark:bg-green-900/20 rounded-lg">
-                <Upload size={24} className="text-green-600 dark:text-green-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        )}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <HealthTile
+              label="Unfiled documents"
+              value={health.health.unfiled_documents}
+              hint="Not in any folder, so hard to browse"
+              href="/dashboard/files"
+              tone="amber"
+              icon={<FileWarning size={22} />}
+            />
+            <HealthTile
+              label="Empty folders"
+              value={health.health.empty_categories}
+              hint={`of ${health.totals.categories} folders`}
+              href="/dashboard/collections"
+              tone="slate"
+              icon={<FolderOpen size={22} />}
+            />
+            <HealthTile
+              label="Meetings without records"
+              value={health.health.meetings_without_records}
+              hint="Past meetings with no documents attached"
+              href="/dashboard/calendar"
+              tone="amber"
+              icon={<CalendarDays size={22} />}
+            />
+            <HealthTile
+              label="Never downloaded"
+              value={health.health.never_downloaded}
+              hint={
+                health.download_history_since
+                  ? `Downloads recorded since ${new Date(
+                      health.download_history_since,
+                    ).toLocaleDateString()}`
+                  : 'Download logging starts with the first download'
+              }
+              tone="slate"
+              icon={<Download size={22} />}
+            />
+          </div>
 
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Resources</p>
-                <p className="text-3xl font-bold">{categories.length}</p>
-              </div>
-              <div className="p-2 bg-purple-100 dark:bg-purple-900/20 rounded-lg">
-                <FileImage size={24} className="text-purple-600 dark:text-purple-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Coverage by committee */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">By committee</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {health.coverage.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No committees yet.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {health.coverage.slice(0, 6).map((row) => (
+                      <li
+                        key={row.team_id}
+                        className="flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="truncate">{row.team_name}</span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {row.documents} docs · {row.meetings} meetings
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {health.unassigned.documents > 0 && (
+                  <p className="mt-2 pt-2 border-t text-xs text-muted-foreground">
+                    {health.unassigned.documents} documents are not assigned to
+                    any committee.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
 
-        {canViewStats && (
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Top File</p>
-                <p className="text-sm font-medium truncate max-w-[120px]">
-                  {stats?.top_files?.[0]?.title || '—'}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {stats?.top_files?.[0]?.download_count || 0} downloads
-                </p>
-              </div>
-              <div className="p-2 bg-orange-100 dark:bg-orange-900/20 rounded-lg">
-                <TrendingUp size={24} className="text-orange-600 dark:text-orange-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        )}
-      </div>
+            {/* Recent activity */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Recent uploads</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {health.recent_uploads.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Nothing uploaded yet.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {health.recent_uploads.map((upload) => (
+                      <li
+                        key={upload.id}
+                        className="flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="truncate">{upload.file_title || '—'}</span>
+                        <span className="shrink-0 text-muted-foreground">
+                          {upload.username || 'system'} ·{' '}
+                          {new Date(upload.uploaded_at).toLocaleDateString()}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
 
       {/* Upcoming meetings */}
       <Card>
@@ -303,40 +431,6 @@ export default function DashboardPage() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Top files */}
-      {canViewStats && (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg font-semibold">
-            Most Downloaded Files
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {stats?.top_files && stats.top_files.length > 0 ? (
-            <div className="space-y-3">
-              {stats.top_files.map((f, i) => (
-                <div key={f.id} className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Badge variant="outline" className="w-6 h-6 rounded-full justify-center">
-                      {i + 1}
-                    </Badge>
-                    <span className="text-sm font-medium">{f.title}</span>
-                  </div>
-                  <Badge variant="secondary">
-                    {f.download_count} downloads
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">No downloads yet.</p>
-          )}
-        </CardContent>
-      </Card>
-      )}
-
-
 
     </div>
   )

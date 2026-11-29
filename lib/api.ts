@@ -320,6 +320,58 @@ export interface StatsSummary {
   top_files: { id: number; title: string; download_count: number }[]
 }
 
+/** Document Management health. Documents are the core of ECoP, so this
+ *  intentionally carries no complaint/CMS figures. */
+export interface DocumentHealth {
+  generated_at: string
+  totals: {
+    documents: number
+    categories: number
+    meetings: number
+    upcoming_meetings: number
+    storage_bytes: number
+  }
+  health: {
+    unfiled_documents: number
+    empty_categories: number
+    meetings_without_records: number
+    never_downloaded: number
+    duplicate_category_groups: number
+  }
+  duplicate_categories: {
+    key: string
+    team: number | null
+    parent: number | null
+    members: { id: number; title: string; slug: string; documents: number }[]
+  }[]
+  meetings_missing_records: {
+    id: number
+    title: string
+    starts_at: string
+    team: string | null
+  }[]
+  recent_uploads: {
+    id: number
+    file_id: number
+    file_title: string
+    action: string
+    username: string | null
+    uploaded_at: string
+  }[]
+  coverage: {
+    team_id: number
+    team_name: string
+    team_slug: string
+    documents: number
+    categories: number
+    meetings: number
+  }[]
+  unassigned: { documents: number; categories: number }
+  /** Earliest recorded download, or null when DownloadLog has never been
+   *  written — lets the UI distinguish "no downloads" from "no history". */
+  download_history_since: string | null
+}
+
 // ─── Content type resolution ───────────────────────────────
 
 export interface ContentTypeMap {
@@ -502,6 +554,10 @@ export async function postRating(
 
 export async function fetchStatsSummary(): Promise<StatsSummary> {
   return apiFetch<StatsSummary>('/api/admin/stats/summary/')
+}
+
+export async function fetchDocumentHealth(): Promise<DocumentHealth> {
+  return apiFetch<DocumentHealth>('/api/admin/stats/document-health/')
 }
 
 export async function fetchDownloadLogs(): Promise<DownloadLog[]> {
