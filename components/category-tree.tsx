@@ -49,11 +49,11 @@ function CategoryNode({ category, depth }: { category: Category; depth: number }
             {category.title}
           </Link>
         ) : (
-          // A branch handed to another committee stays in the tree so the
-          // shape makes sense, but it is not a link: the API would 404 it.
+          // A locked branch stays in the tree so the shape makes sense, but
+          // it is not a link: the API would 404 it.
           <span
             aria-disabled="true"
-            title="Access denied — this folder belongs to another committee"
+            title="Access denied — this folder is restricted"
             className="flex flex-1 cursor-not-allowed items-center gap-1.5 text-sm font-medium text-muted-foreground"
           >
             <Lock size={11} className="shrink-0 text-red-500" />

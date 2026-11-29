@@ -25,10 +25,10 @@ export const dynamic = 'force-dynamic'
 /**
  * A subfolder in the grid.
  *
- * Locked subfolders are shown rather than hidden: a branch handed to another
- * committee should explain why it is out of reach instead of vanishing. The
- * reason is carried in `title` so it reaches hover, screen readers and
- * keyboard focus alike.
+ * Locked subfolders are shown rather than hidden: a folder reserved for
+ * certain people should explain why it is out of reach instead of
+ * vanishing. The reason is carried in `title` so it reaches hover, screen
+ * readers and keyboard focus alike.
  */
 function SubfolderTile({ category }: { category: Category }) {
   const locked = !category.can_view
@@ -43,7 +43,7 @@ function SubfolderTile({ category }: { category: Category }) {
       </div>
       <p className="text-xs text-muted-foreground mt-1">
         {locked
-          ? 'Restricted to another committee'
+          ? 'Access restricted'
           : `${category.total_file_count} file${category.total_file_count === 1 ? '' : 's'}`}
       </p>
     </>
@@ -53,7 +53,7 @@ function SubfolderTile({ category }: { category: Category }) {
     return (
       <div
         aria-disabled="true"
-        title="Access denied — this folder belongs to another committee"
+        title="Access denied — this folder is restricted"
         className="cursor-not-allowed rounded-xl border border-red-200 bg-red-50/50 p-4 shadow-card transition-colors hover:border-red-300 hover:bg-red-50 dark:border-red-900/40 dark:bg-red-950/20 dark:hover:bg-red-950/30"
       >
         {body}
