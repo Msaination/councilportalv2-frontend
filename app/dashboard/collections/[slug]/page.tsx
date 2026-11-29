@@ -255,7 +255,7 @@ export default function CollectionPage() {
       {/* Back */}
       <Link href="/dashboard#resources" className="flex items-center text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft size={16} className="mr-1" />
-        Back to files
+        Dashboard
       </Link>
 
       {/* Header */}
