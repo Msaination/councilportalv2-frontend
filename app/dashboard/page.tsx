@@ -140,7 +140,7 @@ function ResourceTile({ category }: { category: Category }) {
   return (
     <Link
       href={`/dashboard/collections/${category.slug}`}
-      className="block rounded-lg border p-4 transition-colors hover:bg-accent"
+      className="block rounded-lg border border-green-200 bg-green-50/50 p-4 transition-colors hover:border-green-300 hover:bg-green-50 dark:border-green-900/40 dark:bg-green-950/20 dark:hover:bg-green-950/30"
     >
       {body}
     </Link>
