@@ -12,15 +12,15 @@ import { fetchMeeting, type Meeting } from '@/lib/api'
 import {
   formatMeetingDay,
   formatMeetingTime,
+  hasRestrictedRecords,
   isoDay,
-  meetingHref,
-  meetingLinkLabel,
+  meetingAction,
 } from '@/lib/meetings'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
-  ArrowLeft, ArrowRight, Clock, FolderOpen, MapPin, Users,
+  ArrowLeft, ArrowRight, Clock, FolderOpen, Lock, MapPin, Users,
 } from 'lucide-react'
 
 export default function MeetingDetailPage() {
@@ -62,6 +62,12 @@ export default function MeetingDetailPage() {
       </div>
     )
   }
+
+  const attachments = meeting.attachments ?? []
+  // Null when the API withholds every record for this meeting; the date and
+  // time above still render.
+  const action = meetingAction(meeting)
+  const detailsHref = `/dashboard/calendar/meetings/${meeting.id}`
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-5">
@@ -113,47 +119,48 @@ export default function MeetingDetailPage() {
         </CardContent>
       </Card>
 
-      {(meeting.attachments?.length > 0 || meeting.category_title) && (
+      {action ? (
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
             <CardTitle className="text-base">
-              {meeting.attachments?.length > 1
-                ? `Documents (${meeting.attachments.length})`
+              {attachments.length > 1
+                ? `Documents (${attachments.length})`
                 : 'Related content'}
             </CardTitle>
             {/* The collection is where the meeting's records live, so it stays
                 the primary action; the individual files are listed below. */}
-            {meeting.category_slug && (
+            {action.href !== detailsHref && (
               <Button size="sm" className="h-8 gap-1.5 shrink-0" asChild>
-                <Link href={`/dashboard/collections/${meeting.category_slug}`}>
+                <Link href={action.href}>
                   <FolderOpen size={14} />
-                  Open {meeting.category_title ?? 'folder'}
+                  {action.label}
                   <ArrowRight size={14} />
                 </Link>
               </Button>
             )}
           </CardHeader>
           <CardContent className="space-y-1.5">
-            {meeting.attachments?.length > 0 ? (
-              meeting.attachments.map((attachment) => (
-                <Link
-                  key={attachment.id}
-                  href={`/dashboard/assets/${attachment.id}`}
-                  className="block text-primary hover:underline"
-                >
-                  {attachment.title}
-                </Link>
-              ))
-            ) : (
+            {attachments.map((attachment) => (
               <Link
-                href={meetingHref(meeting)}
-                className="text-primary hover:underline"
+                key={attachment.id}
+                href={`/dashboard/assets/${attachment.id}`}
+                className="block text-primary hover:underline"
               >
-                {meetingLinkLabel(meeting)}
+                {attachment.title}
               </Link>
-            )}
+            ))}
           </CardContent>
         </Card>
+      ) : (
+        hasRestrictedRecords(meeting) && (
+          <Card>
+            <CardContent className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+              <Lock size={14} />
+              This meeting&apos;s documents are held in a folder open to
+              committee members only. The date and time above remain visible.
+            </CardContent>
+          </Card>
+        )
       )}
     </div>
   )

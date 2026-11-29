@@ -12,6 +12,7 @@ import { fetchMeetings, type Meeting } from '@/lib/api'
 import {
   formatMeetingDay,
   formatMeetingTime,
+  hasRestrictedRecords,
   isoDay,
   meetingAction,
 } from '@/lib/meetings'
@@ -27,6 +28,7 @@ import {
   ChevronRight,
   Clock,
   FolderOpen,
+  Lock,
   MapPin,
   Users,
 } from 'lucide-react'
@@ -268,23 +270,33 @@ export default function CalendarDayPage() {
                       </div>
                     )}
 
-                    {(meeting.attachments?.length > 0 ||
-                      meeting.category_title) && (() => {
+                    {(() => {
                       const action = meetingAction(meeting)
                       const detailsHref = `/dashboard/calendar/meetings/${meeting.id}`
+                      // A locked meeting still shows its date and time; only
+                      // the route to its records is withheld.
                       return (
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <Button size="sm" className="h-8 gap-1.5" asChild>
-                            <Link href={action.href}>
-                              <FolderOpen size={14} />
-                              {action.label}
-                              <ArrowRight size={14} />
-                            </Link>
-                          </Button>
+                          {action ? (
+                            <Button size="sm" className="h-8 gap-1.5" asChild>
+                              <Link href={action.href}>
+                                <FolderOpen size={14} />
+                                {action.label}
+                                <ArrowRight size={14} />
+                              </Link>
+                            </Button>
+                          ) : (
+                            hasRestrictedRecords(meeting) && (
+                              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                                <Lock size={11} />
+                                Records restricted to committee members
+                              </span>
+                            )
+                          )}
                           {/* Skipped only when the primary action already *is*
                               the details page, so the card never shows two
                               links to the same place. */}
-                          {action.href !== detailsHref && (
+                          {action?.href !== detailsHref && (
                             <Button
                               variant="ghost"
                               size="sm"

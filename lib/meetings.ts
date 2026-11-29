@@ -7,53 +7,53 @@ export function isoDay(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-/** Where the meeting's time links to: resource, category, or details. */
-export function meetingHref(meeting: Meeting): string {
-  if (meeting.file) {
-    return `/dashboard/assets/${meeting.file}`
-  }
-  if (meeting.category_slug) {
-    return `/dashboard/collections/${meeting.category_slug}`
-  }
-  return `/dashboard/calendar/meetings/${meeting.id}`
-}
-
-export function meetingLinkLabel(meeting: Meeting): string {
-  if (meeting.file_title) return meeting.file_title
-  if (meeting.category_title) return meeting.category_title
-  return 'Meeting details'
-}
-
 /**
- * Primary call-to-action for a day-card: where the meeting sends you, and
- * what to label the button.
+ * Primary call-to-action for a meeting, or null when the caller has nothing
+ * they are allowed to open.
  *
- * The meeting's collection is the destination when it has one — that is the
- * folder holding the meeting's records, not a single document inside it.
- * Falling back to the first attachment would open one file and hide the rest.
+ * Meeting visibility and document visibility are separate: a councillor may
+ * see that ETHICS met on a date without being able to read its agenda. The
+ * API already withholds the titles and sets `can_open_folder`, so this only
+ * has to decline to render a button rather than guess.
+ *
+ * The collection is the destination when it is open to the caller — that is
+ * the folder holding the meeting's records, not one document inside it.
  */
-export function meetingAction(meeting: Meeting): { href: string; label: string } {
+export function meetingAction(
+  meeting: Meeting,
+): { href: string; label: string } | null {
   if (meeting.category_slug) {
+    // The folder is the meeting's records. If it is closed to the caller the
+    // meeting advertises nothing, even when a stray attachment happens to
+    // live in a folder they can open.
+    if (!meeting.can_open_folder) {
+      return null
+    }
     return {
       href: `/dashboard/collections/${meeting.category_slug}`,
       label: `Open ${meeting.category_title ?? 'collection'}`,
     }
   }
 
-  const attachments = meeting.attachments?.length ?? 0
-  if (attachments === 1) {
-    return {
-      href: `/dashboard/assets/${meeting.attachments[0].id}`,
-      label: 'Open document',
-    }
+  const attachments = meeting.attachments ?? []
+  if (attachments.length === 1) {
+    return { href: `/dashboard/assets/${attachments[0].id}`, label: 'Open document' }
   }
-  if (attachments > 1 || meeting.file) {
+  if (attachments.length > 1) {
     return {
       href: `/dashboard/calendar/meetings/${meeting.id}`,
-      label: attachments > 1 ? `Open ${attachments} documents` : 'Open document',
+      label: `Open ${attachments.length} documents`,
     }
   }
-  return { href: `/dashboard/calendar/meetings/${meeting.id}`, label: 'Meeting details' }
+  return null
+}
+
+/**
+ * True when the meeting has a folder the caller may not open. Meetings with no
+ * folder and no documents are not "restricted" — they simply have nothing.
+ */
+export function hasRestrictedRecords(meeting: Meeting): boolean {
+  return Boolean(meeting.category_slug) && !meeting.can_open_folder
 }
 
 export function formatMeetingTime(iso: string): string {

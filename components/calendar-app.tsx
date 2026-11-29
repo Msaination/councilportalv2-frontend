@@ -23,10 +23,10 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock, FolderOpen,
-  MapPin, Plus, Trash2, Users,
+  Lock, MapPin, Plus, Trash2, Users,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { isoDay, meetingAction } from '@/lib/meetings'
+import { hasRestrictedRecords, isoDay, meetingAction } from '@/lib/meetings'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const WEEKDAYS_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -662,8 +662,18 @@ export function CalendarApp() {
                           )}
                         </div>
 
-                        {canUseTeams && (meeting.attachments?.length > 0 || meeting.category_title) && (() => {
+                        {canUseTeams && (() => {
                           const action = meetingAction(meeting)
+                          // Locked meetings keep their date and time; only the
+                          // route into their records is withheld.
+                          if (!action) {
+                            return hasRestrictedRecords(meeting) ? (
+                              <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                                <Lock size={11} />
+                                Records restricted
+                              </span>
+                            ) : null
+                          }
                           return (
                             <Link
                               href={action.href}

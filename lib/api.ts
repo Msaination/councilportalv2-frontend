@@ -952,7 +952,9 @@ export interface Meeting {
   category: number | null
   category_title: string | null
   category_slug: string | null
-  /** Every document attached to the meeting, oldest first. */
+  /** True when the caller may open the meeting's collection. */
+  can_open_folder: boolean
+  /** Every document attached to the meeting that the caller may open. */
   attachments: { id: number; title: string }[]
   /** First attachment — kept so existing links keep working now that a
    *  meeting can hold several documents. */
