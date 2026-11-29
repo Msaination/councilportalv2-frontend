@@ -9,7 +9,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import type { Category } from '@/lib/api'
-import { ChevronDown, ChevronRight, Folder, FolderOpen } from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, FolderOpen, Lock } from 'lucide-react'
 
 interface Props {
   categories: Category[]
@@ -41,12 +41,25 @@ function CategoryNode({ category, depth }: { category: Category; depth: number }
           {open ? <FolderOpen size={14} /> : <Folder size={14} />}
         </span>
 
-        <Link
-          href={`/dashboard/categories/${category.slug}`}
-          className="flex-1 text-sm font-medium hover:text-primary transition-colors"
-        >
-          {category.title}
-        </Link>
+        {category.can_view ? (
+          <Link
+            href={`/dashboard/categories/${category.slug}`}
+            className="flex-1 text-sm font-medium hover:text-primary transition-colors"
+          >
+            {category.title}
+          </Link>
+        ) : (
+          // A branch handed to another committee stays in the tree so the
+          // shape makes sense, but it is not a link: the API would 404 it.
+          <span
+            aria-disabled="true"
+            title="Access denied — this folder belongs to another committee"
+            className="flex flex-1 cursor-not-allowed items-center gap-1.5 text-sm font-medium text-muted-foreground"
+          >
+            <Lock size={11} className="shrink-0 text-red-500" />
+            {category.title}
+          </span>
+        )}
 
         {category.file_count > 0 && (
           <span className="text-xs text-muted-foreground bg-muted rounded-full px-2 py-0.5">

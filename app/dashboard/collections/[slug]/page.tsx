@@ -14,13 +14,62 @@ import {
 import { useAuth } from '@/components/auth-provider'
 import { FileCard } from '@/components/file-card'
 import { FileDropzone } from '@/components/file-dropzone'
-import { ArrowLeft, FolderOpen, FolderPlus, Trash2 } from 'lucide-react'
+import { ArrowLeft, FolderOpen, FolderPlus, Lock, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 export const dynamic = 'force-dynamic'
+
+/**
+ * A subfolder in the grid.
+ *
+ * Locked subfolders are shown rather than hidden: a branch handed to another
+ * committee should explain why it is out of reach instead of vanishing. The
+ * reason is carried in `title` so it reaches hover, screen readers and
+ * keyboard focus alike.
+ */
+function SubfolderTile({ category }: { category: Category }) {
+  const locked = !category.can_view
+  const body = (
+    <>
+      <div className="flex items-center gap-2">
+        <FolderOpen size={20} className="text-muted-foreground" />
+        <span className="font-medium">{category.title}</span>
+        {locked && (
+          <Lock size={13} className="ml-auto shrink-0 text-red-500" />
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground mt-1">
+        {locked
+          ? 'Restricted to another committee'
+          : `${category.total_file_count} file${category.total_file_count === 1 ? '' : 's'}`}
+      </p>
+    </>
+  )
+
+  if (locked) {
+    return (
+      <div
+        aria-disabled="true"
+        title="Access denied — this folder belongs to another committee"
+        className="cursor-not-allowed rounded-xl border border-red-200 bg-red-50/50 p-4 shadow-card transition-colors hover:border-red-300 hover:bg-red-50 dark:border-red-900/40 dark:bg-red-950/20 dark:hover:bg-red-950/30"
+      >
+        {body}
+      </div>
+    )
+  }
+
+  return (
+    <Link
+      href={`/dashboard/collections/${category.slug}`}
+      className="block rounded-xl border border-border bg-card p-4 shadow-card transition-colors hover:bg-accent"
+    >
+      {body}
+    </Link>
+  )
+}
 
 export default function CollectionPage() {
   const params = useParams()
@@ -309,19 +358,7 @@ export default function CollectionPage() {
           <h2 className="text-lg font-semibold mb-3">Subfolders</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(category.children ?? []).map((child) => (
-              <Link
-                key={child.id}
-                href={`/dashboard/collections/${child.slug}`}
-                className="block rounded-xl border border-border bg-card p-4 shadow-card transition-colors hover:bg-accent"
-              >
-                <div className="flex items-center gap-2">
-                  <FolderOpen size={20} className="text-muted-foreground" />
-                  <span className="font-medium">{child.title}</span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {child.total_file_count} files
-                </p>
-              </Link>
+              <SubfolderTile key={child.id} category={child} />
             ))}
           </div>
         </section>
