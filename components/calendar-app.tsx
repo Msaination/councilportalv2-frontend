@@ -22,11 +22,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock, MapPin, Plus,
-  Trash2, Users,
+  ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock, FolderOpen,
+  MapPin, Plus, Trash2, Users,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { isoDay, meetingHref } from '@/lib/meetings'
+import { isoDay, meetingAction } from '@/lib/meetings'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const WEEKDAYS_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -662,15 +662,19 @@ export function CalendarApp() {
                           )}
                         </div>
 
-                        {canUseTeams && (meeting.file_title || meeting.category_title) && (
-                          <Link
-                            href={meetingHref(meeting)}
-                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
-                          >
-                            {meeting.file_title || meeting.category_title}
-                            <ArrowRight size={10} />
-                          </Link>
-                        )}
+                        {canUseTeams && (meeting.attachments?.length > 0 || meeting.category_title) && (() => {
+                          const action = meetingAction(meeting)
+                          return (
+                            <Link
+                              href={action.href}
+                              className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                            >
+                              <FolderOpen size={11} />
+                              {action.label}
+                              <ArrowRight size={10} />
+                            </Link>
+                          )
+                        })()}
                       </div>
                     </div>
                   </li>

@@ -18,7 +18,10 @@ import {
 } from '@/lib/meetings'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { ArrowLeft, Clock, MapPin, Users } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  ArrowLeft, ArrowRight, Clock, FolderOpen, MapPin, Users,
+} from 'lucide-react'
 
 export default function MeetingDetailPage() {
   const params = useParams()
@@ -112,12 +115,23 @@ export default function MeetingDetailPage() {
 
       {(meeting.attachments?.length > 0 || meeting.category_title) && (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
             <CardTitle className="text-base">
               {meeting.attachments?.length > 1
                 ? `Documents (${meeting.attachments.length})`
                 : 'Related content'}
             </CardTitle>
+            {/* The collection is where the meeting's records live, so it stays
+                the primary action; the individual files are listed below. */}
+            {meeting.category_slug && (
+              <Button size="sm" className="h-8 gap-1.5 shrink-0" asChild>
+                <Link href={`/dashboard/collections/${meeting.category_slug}`}>
+                  <FolderOpen size={14} />
+                  Open {meeting.category_title ?? 'folder'}
+                  <ArrowRight size={14} />
+                </Link>
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="space-y-1.5">
             {meeting.attachments?.length > 0 ? (
