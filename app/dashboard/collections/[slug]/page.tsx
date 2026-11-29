@@ -64,7 +64,7 @@ function SubfolderTile({ category }: { category: Category }) {
   return (
     <Link
       href={`/dashboard/collections/${category.slug}`}
-      className="block rounded-xl border border-border bg-card p-4 shadow-card transition-colors hover:bg-accent"
+      className="block rounded-xl border border-green-200 bg-green-50/50 p-4 shadow-card transition-colors hover:border-green-300 hover:bg-green-50 dark:border-green-900/40 dark:bg-green-950/20 dark:hover:bg-green-950/30"
     >
       {body}
     </Link>
