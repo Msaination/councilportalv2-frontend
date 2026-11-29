@@ -13,8 +13,7 @@ import {
   formatMeetingDay,
   formatMeetingTime,
   isoDay,
-  meetingHref,
-  meetingLinkLabel,
+  meetingAction,
 } from '@/lib/meetings'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -27,6 +26,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  FileText,
   MapPin,
   Users,
 } from 'lucide-react'
@@ -200,7 +200,7 @@ export default function CalendarDayPage() {
         <ul className="space-y-3">
           {meetings.map((meeting) => (
             <li key={meeting.id} id={`meeting-${meeting.id}`} className="scroll-mt-6">
-              <Card className="overflow-hidden transition-colors hover:border-primary/30">
+              <Card className="group overflow-hidden border-l-4 border-l-primary/40 transition-all hover:border-l-primary hover:shadow-md">
                 <CardContent className="flex gap-4 p-4">
                   {/* Time rail — the date is fixed for this page, so the time
                       is the useful left-hand anchor. */}
@@ -268,15 +268,34 @@ export default function CalendarDayPage() {
                       </div>
                     )}
 
-                    {(meeting.file_title || meeting.category_title) && (
-                      <Link
-                        href={meetingHref(meeting)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                      >
-                        Open {meetingLinkLabel(meeting)}
-                        <ArrowRight size={12} />
-                      </Link>
-                    )}
+                    {(meeting.attachments?.length > 0 ||
+                      meeting.category_title) && (() => {
+                      const action = meetingAction(meeting)
+                      const detailsHref = `/dashboard/calendar/meetings/${meeting.id}`
+                      return (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <Button size="sm" className="h-8 gap-1.5" asChild>
+                            <Link href={action.href}>
+                              <FileText size={14} />
+                              {action.label}
+                              <ArrowRight size={14} />
+                            </Link>
+                          </Button>
+                          {/* With several documents the action already lands on
+                              the details page, so a second link there would be
+                              the same destination twice. */}
+                          {action.href !== detailsHref && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 text-muted-foreground"
+                              asChild>
+                              <Link href={detailsHref}>Details</Link>
+                            </Button>
+                          )}
+                        </div>
+                      )
+                    })()}
                   </div>
                 </CardContent>
               </Card>
