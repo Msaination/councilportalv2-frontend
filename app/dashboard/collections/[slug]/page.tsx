@@ -162,6 +162,16 @@ export default function CollectionPage() {
     })
   }
 
+  const folderFiles = category?.files ?? []
+  const allSelected = folderFiles.length > 0 &&
+    folderFiles.every((file) => selectedIds.has(file.id))
+
+  const toggleSelectAll = (checked: boolean) => {
+    setSelectedIds(
+      checked ? new Set(folderFiles.map((file) => file.id)) : new Set(),
+    )
+  }
+
   /** Delete one or many files after confirmation, then drop them locally. */
   const removeFiles = async (ids: number[]) => {
     if (!canManage || deleting || ids.length === 0 || !category) return
@@ -364,9 +374,23 @@ export default function CollectionPage() {
 
       {/* Files */}
       <section>
-        <h2 className="text-lg font-semibold mb-3">
-          Files ({category.total_file_count || 0})
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <h2 className="text-lg font-semibold">
+            Files ({category.total_file_count || 0})
+          </h2>
+          {canManage && folderFiles.length > 0 && (
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={allSelected}
+                onChange={(e) => toggleSelectAll(e.target.checked)}
+                aria-label="Select all files in this folder"
+              />
+              Select all
+            </label>
+          )}
+        </div>
         {category.files && category.files.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {category.files.map((file) => (
