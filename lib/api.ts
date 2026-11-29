@@ -778,11 +778,23 @@ export interface TeamMember {
   joined_at: string
 }
 
+export interface TeamSummary {
+  id: number
+  name: string
+  slug: string
+}
+
 export interface Team {
   id: number
   name: string
   slug: string
   created_at: string
+  /** Parent committee id, or null for a top-level committee. */
+  parent: number | null
+  /** Name of the parent committee, when there is one. */
+  parent_name: string | null
+  /** Direct sub-committees, one level deep. */
+  children: TeamSummary[]
   role: TeamRole | null
   /** Server-computed: owner, committee admin, or platform admin. */
   can_manage: boolean
@@ -798,10 +810,13 @@ export async function fetchTeam(slug: string): Promise<Team> {
   return apiFetch<Team>(`/api/teams/${slug}/`)
 }
 
-export async function createTeam(name: string): Promise<Team> {
+export async function createTeam(
+  name: string,
+  parent?: number | null,
+): Promise<Team> {
   return apiFetch<Team>('/api/teams/', {
     method: 'POST',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, parent: parent ?? null }),
   })
 }
 

@@ -31,6 +31,7 @@ export default function TeamPage() {
   const [currentUserId, setCurrentUserId] = useState<number | null>(null)
   const [admin, setAdmin] = useState(false)
   const [newTeamName, setNewTeamName] = useState('')
+  const [newTeamParent, setNewTeamParent] = useState<string>('')
   const [newMember, setNewMember] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -86,10 +87,14 @@ export default function TeamPage() {
     runAction(async () => {
       const name = newTeamName.trim()
       if (!name) return
-      const team = await createTeam(name)
+      const parent = newTeamParent
+        ? teams.find((team) => team.slug === newTeamParent)?.id ?? null
+        : null
+      const team = await createTeam(name, parent)
       setTeams(await fetchTeams())
       setSelectedSlug(team.slug)
       setNewTeamName('')
+      setNewTeamParent('')
     })
 
   const handleSwitch = (slug: string) =>
@@ -170,7 +175,10 @@ export default function TeamPage() {
                       <Badge className="ml-2" variant="default">Active</Badge>
                     )}
                     <p className="text-xs text-muted-foreground mt-1">
+                      {team.parent_name && `${team.parent_name} · `}
                       {team.member_count} member{team.member_count === 1 ? '' : 's'}
+                      {team.children.length > 0 &&
+                        ` · ${team.children.length} sub-committee${team.children.length === 1 ? '' : 's'}`}
                       {team.role ? ` • you are ${team.role}` : ''}
                     </p>
                   </button>
@@ -194,19 +202,37 @@ export default function TeamPage() {
           )}
 
           {admin && (
-            <div className="flex gap-2 mt-4">
-              <Input
-                value={newTeamName}
-                onChange={(e) => setNewTeamName(e.target.value)}
-                placeholder="New committee name"
+            <div className="mt-4 space-y-2">
+              <div className="flex gap-2">
+                <Input
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                  placeholder="New committee name"
+                  disabled={busy}
+                />
+                <Button
+                  onClick={handleCreateTeam}
+                  disabled={busy || !newTeamName.trim()}
+                >
+                  <Plus size={16} /> Create committee
+                </Button>
+              </div>
+              {/* A committee with no parent is top level; the rest report
+                  into an existing committee. */}
+              <select
+                value={newTeamParent}
+                onChange={(e) => setNewTeamParent(e.target.value)}
                 disabled={busy}
-              />
-              <Button
-                onClick={handleCreateTeam}
-                disabled={busy || !newTeamName.trim()}
+                aria-label="Parent committee"
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
               >
-                <Plus size={16} /> Create committee
-              </Button>
+                <option value="">No parent (top-level committee)</option>
+                {teams.map((team) => (
+                  <option key={team.slug} value={team.slug}>
+                    Under {team.name}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </CardContent>
