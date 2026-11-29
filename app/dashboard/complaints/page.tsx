@@ -1,5 +1,5 @@
 /**
- * My Complaints — ward councillor's complaints, pulled from the CCMS via the
+ * CCMS — ward councillor's complaints, pulled from the CCMS via the
  * Django gateway (PORTAL_PLAN.md §6.7). Filtering happens server-side on
  * the ward from the portal profile; the browser never touches Supabase.
  *
@@ -1091,7 +1091,10 @@ export default function ComplaintsPage() {
     <div className="p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">My Complaints</h1>
+          <h1 className="text-2xl font-bold">CCMS</h1>
+          <p className="text-xs font-medium text-orange-500">
+            Complaints Management
+          </p>
           <p className="text-sm text-muted-foreground mt-1">
             {data?.ward
               ? `Ward ${data.ward} — refreshed from the complaint system`

@@ -30,11 +30,15 @@ type Capability = 'view_teams' | 'share_files' | 'edit_employee_numbers' | 'mana
 
 interface NavItem {
   label: string
+  /** Second line, for an entry that names a system rather than a place. */
+  description?: string
   icon: LucideIcon
   href: string
   capability?: Capability
   anyOf?: Capability[]
   staffOnly?: boolean
+  /** Soft orange marks a surface fed by another system. */
+  accent?: 'orange'
 }
 
 const navItems: NavItem[] = [
@@ -42,7 +46,15 @@ const navItems: NavItem[] = [
   { label: 'Calendar', icon: CalendarDays, href: '/dashboard/calendar' },
   { label: 'Resources', icon: Folder, href: '/dashboard/collections' },
   // Ordinary member access (§6.5) — every ward councillor sees their own.
-  { label: 'My Complaints', icon: Inbox, href: '/dashboard/complaints' },
+  // Named after the source system so the page reads as an integration, not as
+  // a second inbox that happens to live here.
+  {
+    label: 'CCMS',
+    description: 'Complaints Management',
+    icon: Inbox,
+    href: '/dashboard/complaints',
+    accent: 'orange',
+  },
   {
     label: 'Shared Links', icon: Share2, href: '/dashboard/shared',
     capability: 'share_files',
@@ -128,20 +140,37 @@ export function AppSidebar({
           {visibleItems.map((item) => {
             const isActive = pathname === item.href
             const Icon = item.icon
+            const isIntegration = item.accent === 'orange'
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => onOpenChange(false)}
                 className={cn(
-                  'flex items-center gap-3 h-10 px-3 text-sm font-medium rounded-md transition-colors',
+                  'flex items-center gap-3 px-3 text-sm font-medium rounded-md transition-colors',
+                  item.description ? 'py-2 min-h-10' : 'h-10',
                   isActive
                     ? 'bg-secondary text-secondary-foreground'
                     : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
                 )}
               >
-                <Icon size={18} />
-                <span>{item.label}</span>
+                <Icon
+                  size={18}
+                  className={cn(
+                    'shrink-0',
+                    isIntegration && 'text-orange-400',
+                  )}
+                />
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className={cn(isIntegration && 'text-orange-500')}>
+                    {item.label}
+                  </span>
+                  {item.description && (
+                    <span className="text-[11px] font-normal text-muted-foreground">
+                      {item.description}
+                    </span>
+                  )}
+                </span>
               </Link>
             )
           })}
