@@ -25,32 +25,32 @@ export function meetingLinkLabel(meeting: Meeting): string {
 }
 
 /**
- * Compact call-to-action label and target for a day-card button.
+ * Primary call-to-action for a day-card: where the meeting sends you, and
+ * what to label the button.
  *
- * `meetingLinkLabel` returns the raw document title, which is fine inside a
- * list row but makes a 60-character button. Once a meeting holds several
- * documents the honest action is also the details page, which lists them all
- * rather than silently opening the oldest one.
+ * The meeting's collection is the destination when it has one — that is the
+ * folder holding the meeting's records, not a single document inside it.
+ * Falling back to the first attachment would open one file and hide the rest.
  */
 export function meetingAction(meeting: Meeting): { href: string; label: string } {
-  const attachments = meeting.attachments?.length ?? 0
-
-  if (attachments > 1) {
-    return {
-      href: `/dashboard/calendar/meetings/${meeting.id}`,
-      label: `Open ${attachments} documents`,
-    }
-  }
-  if (attachments === 1) {
-    return { href: `/dashboard/assets/${meeting.attachments[0].id}`, label: 'Open document' }
-  }
-  if (meeting.file) {
-    return { href: `/dashboard/assets/${meeting.file}`, label: 'Open document' }
-  }
   if (meeting.category_slug) {
     return {
       href: `/dashboard/collections/${meeting.category_slug}`,
       label: `Open ${meeting.category_title ?? 'collection'}`,
+    }
+  }
+
+  const attachments = meeting.attachments?.length ?? 0
+  if (attachments === 1) {
+    return {
+      href: `/dashboard/assets/${meeting.attachments[0].id}`,
+      label: 'Open document',
+    }
+  }
+  if (attachments > 1 || meeting.file) {
+    return {
+      href: `/dashboard/calendar/meetings/${meeting.id}`,
+      label: attachments > 1 ? `Open ${attachments} documents` : 'Open document',
     }
   }
   return { href: `/dashboard/calendar/meetings/${meeting.id}`, label: 'Meeting details' }

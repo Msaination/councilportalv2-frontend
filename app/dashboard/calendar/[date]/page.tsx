@@ -26,7 +26,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  FileText,
+  FolderOpen,
   MapPin,
   Users,
 } from 'lucide-react'
@@ -276,14 +276,14 @@ export default function CalendarDayPage() {
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           <Button size="sm" className="h-8 gap-1.5" asChild>
                             <Link href={action.href}>
-                              <FileText size={14} />
+                              <FolderOpen size={14} />
                               {action.label}
                               <ArrowRight size={14} />
                             </Link>
                           </Button>
-                          {/* With several documents the action already lands on
-                              the details page, so a second link there would be
-                              the same destination twice. */}
+                          {/* Skipped only when the primary action already *is*
+                              the details page, so the card never shows two
+                              links to the same place. */}
                           {action.href !== detailsHref && (
                             <Button
                               variant="ghost"
