@@ -18,6 +18,7 @@ import {
   Users,
   Settings,
   ShieldCheck,
+  Wrench,
   ChevronLeft,
   type LucideIcon,
 } from 'lucide-react'
@@ -48,6 +49,12 @@ const navItems: NavItem[] = [
   // Ordinary member access (§6.5) — every ward councillor sees their own.
   // Named after the source system so the page reads as an integration, not as
   // a second inbox that happens to live here.
+  {
+    label: 'Service Requests',
+    description: 'Councillor service requests',
+    icon: Wrench,
+    href: '/dashboard/service-requests',
+  },
   {
     label: 'CCMS',
     description: 'Complaints Management',

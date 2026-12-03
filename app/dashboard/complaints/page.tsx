@@ -15,6 +15,7 @@ import {
   escalateComplaint,
   fetchMyComplaints,
   fetchComplaintReplies,
+  sendComplaintReply,
   type Complaint,
   type MyComplaints,
   type ReportReply,
@@ -802,10 +803,19 @@ function ComplaintStatsPanel({
   )
 }
 
-function ComplaintReplies({ complaintId }: { complaintId: number }) {
+function ComplaintReplies({
+  complaintId,
+  isCluster,
+}: {
+  complaintId: number
+  isCluster: boolean
+}) {
   const [replies, setReplies] = useState<ReportReply[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchComplaintReplies(complaintId)
@@ -813,6 +823,24 @@ function ComplaintReplies({ complaintId }: { complaintId: number }) {
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false))
   }, [complaintId])
+
+  async function handleSend(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const body = draft.trim()
+    if (!body) return
+
+    setSending(true)
+    setSendError(null)
+    try {
+      await sendComplaintReply(complaintId, body)
+      setDraft('')
+      setReplies(await fetchComplaintReplies(complaintId))
+    } catch (e) {
+      setSendError((e as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
 
   if (loading) {
     return <p className="text-sm text-muted-foreground p-4">Loading replies...</p>
@@ -847,6 +875,31 @@ function ComplaintReplies({ complaintId }: { complaintId: number }) {
           ))}
         </div>
       )}
+      {isCluster && (
+        <div className="mt-4 rounded-md border bg-background p-3">
+          <p className="mb-2 text-sm font-medium flex items-center gap-2">
+            <MessageSquare size={14} /> Chat with CCMS Agent
+          </p>
+          <form className="flex gap-2" onSubmit={handleSend}>
+            <Input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Type a message to the CCMS Agent..."
+              maxLength={2000}
+              disabled={sending}
+              aria-label="Chat message for CCMS Agent"
+            />
+            <Button type="submit" disabled={sending || !draft.trim()}>
+              {sending ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                'Send'
+              )}
+            </Button>
+          </form>
+        </div>
+      )}
+      {sendError && <p className="mt-2 text-sm text-destructive">{sendError}</p>}
     </div>
   )
 }
@@ -970,7 +1023,12 @@ function ComplaintCard({
           </Button>
         </div>
       )}
-      {expanded && <ComplaintReplies complaintId={c.id} />}
+      {expanded && (
+        <ComplaintReplies
+          complaintId={c.id}
+          isCluster={complaintGroup(c) === 'cluster'}
+        />
+      )}
     </div>
   )
 }

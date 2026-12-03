@@ -1074,3 +1074,124 @@ export interface ReportReply {
 export async function fetchComplaintReplies(complaintId: number): Promise<ReportReply[]> {
   return await apiFetch<ReportReply[]>(`/api/complaints/${complaintId}/replies/`)
 }
+
+export async function sendComplaintReply(
+  complaintId: number,
+  body: string,
+): Promise<unknown> {
+  return await apiFetch(`/api/complaints/${complaintId}/reply/`, {
+    method: 'POST',
+    body: JSON.stringify({ body }),
+  })
+}
+
+// ─── Councillor service requests ───────────────────────────
+
+export interface ServiceRequest {
+  id: string
+  reference_number: string
+  subject: string
+  directorate: string
+  department: string
+  description: string
+  service_address: string
+  required_service_date: string | null
+  ward_number: string
+  latitude: number | null
+  longitude: number | null
+  status: string
+  priority: string
+  created_by_name: string
+  created_by_username: string
+  assigned_department: string | null
+  assigned_to_name: string | null
+  assigned_at: string | null
+  completed_at: string | null
+  cancellation_reason: string | null
+  rejection_reason: string | null
+  completion_note: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ServiceRequestMessage {
+  id: string
+  sender_type: 'councillor' | 'agent' | 'system'
+  sender_portal_user_id: number | null
+  sender_name: string
+  message: string
+  created_at: string
+}
+
+export interface ServiceRequestStatusHistory {
+  id: string
+  from_status: string | null
+  to_status: string
+  changed_by_name: string | null
+  note: string | null
+  created_at: string
+}
+
+export interface ServiceRequestAttachment {
+  id: string
+  file_name: string
+  file_type: string | null
+  file_size_bytes: number | null
+  storage_path: string
+  file_url: string | null
+  created_at: string
+}
+
+export interface ServiceRequestThread {
+  request: ServiceRequest
+  messages: ServiceRequestMessage[]
+  status_history: ServiceRequestStatusHistory[]
+  attachments: ServiceRequestAttachment[]
+}
+
+export async function fetchServiceRequests(): Promise<{ ward: number | null; count: number; results: ServiceRequest[] }> {
+  return await apiFetch('/api/service-requests/', {}, { unwrapPaginated: false })
+}
+
+export async function fetchServiceRequestThread(requestId: string): Promise<ServiceRequestThread> {
+  return await apiFetch(`/api/service-requests/${requestId}/`)
+}
+
+export interface CreateServiceRequestPayload {
+  subject: string
+  directorate: string
+  department: string
+  description: string
+  service_address: string
+  required_service_date?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  attachments?: File[]
+}
+
+export async function createServiceRequest(payload: CreateServiceRequestPayload): Promise<ServiceRequest> {
+  const { attachments, ...rest } = payload
+  if (!attachments?.length) {
+    return await apiFetch('/api/service-requests/', {
+      method: 'POST',
+      body: JSON.stringify(rest),
+    })
+  }
+  const form = new FormData()
+  for (const [key, value] of Object.entries(rest)) {
+    if (value !== undefined && value !== null && value !== '') {
+      form.append(key, String(value))
+    }
+  }
+  for (const attachment of attachments) {
+    form.append('attachments', attachment)
+  }
+  return await apiFetch('/api/service-requests/', { method: 'POST', body: form })
+}
+
+export async function sendServiceRequestMessage(requestId: string, message: string): Promise<ServiceRequestMessage> {
+  return await apiFetch(`/api/service-requests/${requestId}/messages/`, {
+    method: 'POST',
+    body: JSON.stringify({ message }),
+  })
+}
