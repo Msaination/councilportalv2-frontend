@@ -309,7 +309,7 @@ export default function DashboardPage() {
               }
               href={health.health.unfiled_documents === null
                 ? undefined
-                : '/dashboard/files'}
+                : '/dashboard/assets'}
               tone="amber"
               icon={<FileWarning size={22} />}
             />
