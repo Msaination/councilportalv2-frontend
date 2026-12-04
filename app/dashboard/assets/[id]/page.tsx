@@ -240,12 +240,14 @@ export default function FileDetailPage() {
 
         {/* Rating + Tags */}
         <div className="flex items-center gap-4">
-          <StarRating
-            fileId={file.id}
-            contentTypeId={ctId}
-            initialAvg={file.rating_avg}
-            initialCount={file.rating_count}
-          />
+          {user?.capabilities.rate_files && (
+            <StarRating
+              fileId={file.id}
+              contentTypeId={ctId}
+              initialAvg={file.rating_avg}
+              initialCount={file.rating_count}
+            />
+          )}
           <Badge variant={file.is_published ? 'default' : 'secondary'}>
             {file.is_published ? 'Published' : 'Draft'}
           </Badge>
@@ -340,19 +342,21 @@ export default function FileDetailPage() {
         </section>
 
         {/* Comments */}
-        <section>
-          <h2 className="text-lg font-semibold mb-3">
-            Comments ({comments.length + file.comment_count})
-          </h2>
-          <CommentForm
-            contentTypeId={ctId}
-            objectId={file.id}
-            onSubmit={handleCommentAdded}
-          />
-          <div className="mt-6">
-            <CommentList comments={comments} />
-          </div>
-        </section>
+        {user?.features.comments && (
+          <section>
+            <h2 className="text-lg font-semibold mb-3">
+              Comments ({comments.length + file.comment_count})
+            </h2>
+            <CommentForm
+              contentTypeId={ctId}
+              objectId={file.id}
+              onSubmit={handleCommentAdded}
+            />
+            <div className="mt-6">
+              <CommentList comments={comments} />
+            </div>
+          </section>
+        )}
       </article>
     </div>
   )

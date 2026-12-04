@@ -25,9 +25,8 @@ import {
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/components/auth-provider'
-import { useEffect, useState } from 'react'
-
-type Capability = 'view_teams' | 'share_files' | 'edit_employee_numbers' | 'manage_access'
+import type { PortalFeature } from '@/lib/api'
+import { useDesktopLayout } from '@/lib/use-desktop-layout'
 
 interface NavItem {
   label: string
@@ -35,17 +34,22 @@ interface NavItem {
   description?: string
   icon: LucideIcon
   href: string
-  capability?: Capability
-  anyOf?: Capability[]
-  staffOnly?: boolean
+  /** Module switch + user entitlement, resolved by /api/auth/me. */
+  feature?: PortalFeature
   /** Soft orange marks a surface fed by another system. */
   accent?: 'orange'
 }
 
 const navItems: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
-  { label: 'Calendar', icon: CalendarDays, href: '/dashboard/calendar' },
-  { label: 'Resources', icon: Folder, href: '/dashboard/collections' },
+  {
+    label: 'Calendar', icon: CalendarDays, href: '/dashboard/calendar',
+    feature: 'calendar',
+  },
+  {
+    label: 'Resources', icon: Folder, href: '/dashboard/collections',
+    feature: 'resources',
+  },
   // Ordinary member access (§6.5) — every ward councillor sees their own.
   // Named after the source system so the page reads as an integration, not as
   // a second inbox that happens to live here.
@@ -54,26 +58,31 @@ const navItems: NavItem[] = [
     description: 'Councillor service requests',
     icon: Wrench,
     href: '/dashboard/service-requests',
+    feature: 'service_requests',
   },
   {
     label: 'CCMS',
     description: 'Complaints Management',
     icon: Inbox,
     href: '/dashboard/complaints',
+    feature: 'complaints',
     accent: 'orange',
   },
   {
     label: 'Shared Links', icon: Share2, href: '/dashboard/shared',
-    capability: 'share_files',
+    feature: 'sharing',
   },
-  { label: 'Analytics', icon: BarChart3, href: '/dashboard/analytics', staffOnly: true },
+  {
+    label: 'Analytics', icon: BarChart3, href: '/dashboard/analytics',
+    feature: 'analytics',
+  },
   {
     label: 'Committee', icon: Users, href: '/dashboard/team',
-    capability: 'view_teams',
+    feature: 'committees',
   },
   {
     label: 'Access', icon: ShieldCheck, href: '/dashboard/access',
-    anyOf: ['manage_access', 'edit_employee_numbers'],
+    feature: 'access_admin',
   },
   { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
 ]
@@ -88,32 +97,13 @@ export function AppSidebar({
   const pathname = usePathname()
   const { user } = useAuth()
 
-  // Track the `md` breakpoint explicitly: the drawer is off-canvas on small
-  // screens and inline from md up. An inline style is used because the utility
-  // cascade for `left` was not overriding reliably.
-  const [isDesktop, setIsDesktop] = useState(false)
-
-  useEffect(() => {
-    const query = window.matchMedia('(min-width: 768px)')
-    const sync = () => setIsDesktop(query.matches)
-    sync()
-    query.addEventListener('change', sync)
-    return () => query.removeEventListener('change', sync)
-  }, [])
+  // Orientation-aware: tablet portrait stays off-canvas, tablet landscape
+  // returns to the inline sidebar.
+  const isDesktop = useDesktopLayout()
 
   const visibleItems = navItems.filter((item) => {
-    if (item.staffOnly && !user?.is_staff) {
-      return false
-    }
-
-    if (item.href === '/dashboard/team') {
-      return Boolean(user)
-    }
-
-    const hasSingle = !item.capability || user?.capabilities[item.capability]
-    const hasAny = !item.anyOf ||
-      item.anyOf.some((capability) => user?.capabilities[capability])
-    return hasSingle && hasAny
+    if (!user) return false
+    return !item.feature || user.features?.[item.feature]
   })
 
   return (
@@ -121,15 +111,19 @@ export function AppSidebar({
       {/* Overlay for mobile */}
       <div
         className={cn(
-          'fixed inset-0 bg-black/60 z-40 md:hidden',
-          open ? 'block' : 'hidden',
+          'fixed inset-0 bg-black/60 z-40',
+          isDesktop ? 'hidden' : open ? 'block' : 'hidden',
         )}
         onClick={() => onOpenChange(false)}
       />
 
       <aside
         style={{ left: isDesktop ? 0 : open ? 0 : '-16rem' }}
-        className="flex flex-col h-screen bg-card border-r z-50 w-64 fixed top-0 md:relative transition-[left] duration-300 ease-out"
+        className={cn(
+          'flex flex-col h-screen bg-card border-r z-50 w-64 top-0',
+          'transition-[left] duration-300 ease-out',
+          isDesktop ? 'relative' : 'fixed',
+        )}
       >
         {/* Header with close button */}
         <div className="flex items-center justify-between p-3 border-b">
@@ -137,9 +131,15 @@ export function AppSidebar({
             <Image src="/emalahleni-logo.png" alt="ECoP — Emalahleni Council Portal" className="h-6 w-6" width={24} height={24} />
             ECoP
           </Link>
-          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => onOpenChange(false)}>
-            <ChevronLeft size={20} />
-          </Button>
+          {!isDesktop && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onOpenChange(false)}
+            >
+              <ChevronLeft size={20} />
+            </Button>
+          )}
         </div>
 
         {/* Nav */}

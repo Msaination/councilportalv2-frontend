@@ -30,6 +30,7 @@ export default function TeamPage() {
   const [activeSlug, setActiveSlug] = useState<string | null>(null)
   const [currentUserId, setCurrentUserId] = useState<number | null>(null)
   const [admin, setAdmin] = useState(false)
+  const [teamManager, setTeamManager] = useState(false)
   const [newTeamName, setNewTeamName] = useState('')
   const [newTeamParent, setNewTeamParent] = useState<string>('')
   const [newMember, setNewMember] = useState('')
@@ -45,7 +46,8 @@ export default function TeamPage() {
         if (cancelled) return
         setTeams(teamList)
         setCurrentUserId(user?.id ?? null)
-        setAdmin(isAdmin(user))
+        setAdmin(isAdmin(user) || Boolean(user?.capabilities.manage_teams))
+        setTeamManager(Boolean(user?.capabilities.manage_teams))
         setActiveSlug(user?.active_team?.slug ?? null)
         setSelectedSlug(user?.active_team?.slug ?? teamList[0]?.slug ?? null)
       })
@@ -64,7 +66,7 @@ export default function TeamPage() {
   }, [router])
 
   const selectedTeam = teams.find((team) => team.slug === selectedSlug) ?? null
-  const canManage = selectedTeam?.can_manage ?? false
+  const canManage = Boolean(selectedTeam?.can_manage) || teamManager
 
   const reloadTeam = async (slug: string) => {
     const updated = await fetchTeam(slug)

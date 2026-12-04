@@ -8,6 +8,12 @@
 }
 
 @theme {
+  /* Mobile-first breakpoints: tablet portrait must stay compact. `sm` and
+     `md` therefore start at the landscape-tablet / desktop boundary (1024px),
+     not the old 768px phone-to-tablet jump. */
+  --breakpoint-sm: 64rem;
+  --breakpoint-md: 64rem;
+
   /* Surfaces */
   --color-background: #f5f6f4;
   --color-foreground: #16211a;
@@ -55,6 +61,15 @@ body {
   ::before,
   ::after {
     border-color: var(--color-border);
+  }
+}
+
+/* iPad Pro 12.9" portrait is exactly 1024px, so width-only breakpoints would
+   treat it as desktop. Keep its content grids stacked; the 7-column calendar
+   is the one layout that must stay a grid. */
+@media (orientation: portrait) and (min-width: 64rem) and (max-width: 73.75rem) {
+  .grid:not(.grid-cols-7) {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 }
 

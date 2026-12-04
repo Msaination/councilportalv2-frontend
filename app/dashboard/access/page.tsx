@@ -12,6 +12,7 @@ import {
   DEFAULT_NEW_USER_PASSWORD,
   fetchUserAccess,
   updateUserAccess,
+  type Capabilities,
   type UserAccess,
   type UserAccessChanges,
 } from '@/lib/api'
@@ -22,12 +23,25 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PencilLine, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
 
-type CapabilityField = 'view_teams' | 'share_files' | 'edit_employee_numbers'
+type CapabilityField = keyof Capabilities
 
 const CAPABILITY_LABELS: Record<CapabilityField, string> = {
   view_teams: 'Teams',
+  manage_teams: 'Manage committees',
   share_files: 'Sharing',
+  comment_on_files: 'Comments',
+  rate_files: 'Ratings',
   edit_employee_numbers: 'Employee No.',
+  manage_access: 'Access admin',
+  manage_content: 'Manage content',
+  view_meetings: 'Calendar',
+  manage_meetings: 'Manage meetings',
+  archive_meetings: 'Meeting archive',
+  view_platform_stats: 'Platform analytics',
+  view_document_health: 'Health report',
+  view_complaints: 'Complaints',
+  escalate_complaints: 'Escalate complaints',
+  use_service_requests: 'Service requests',
 }
 
 const CAPABILITY_FIELDS = Object.keys(CAPABILITY_LABELS) as CapabilityField[]
@@ -78,15 +92,8 @@ export default function AccessPage() {
   }
 
   const toggle = async (target: UserAccess, field: CapabilityField) => {
-    const nextValue = !target.capabilities[field]
-    let changes: UserAccessChanges
-    if (field === 'view_teams') {
-      changes = { view_teams: nextValue }
-    } else if (field === 'share_files') {
-      changes = { share_files: nextValue }
-    } else {
-      changes = { edit_employee_numbers: nextValue }
-    }
+    const changes: UserAccessChanges = {}
+    changes[field] = !target.capabilities[field]
 
     setBusyId(target.id)
     setError(null)
@@ -162,7 +169,10 @@ export default function AccessPage() {
         key={field}
         variant={allowed ? 'default' : 'outline'}
         size="sm"
-        disabled={target.is_superuser || busyId === target.id}
+        disabled={
+          target.is_superuser || busyId === target.id ||
+          (target.id === user?.id && field === 'manage_access')
+        }
         onClick={() => toggle(target, field)}
       >
         {CAPABILITY_LABELS[field]}: {allowed ? 'allowed' : 'denied'}

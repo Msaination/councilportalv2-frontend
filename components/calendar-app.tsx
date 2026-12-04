@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { hasRestrictedRecords, isoDay, meetingAction } from '@/lib/meetings'
+import { useDesktopLayout } from '@/lib/use-desktop-layout'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const WEEKDAYS_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -115,7 +116,8 @@ export function CalendarApp() {
   const [teamId, setTeamId] = useState('')
 
   const { user } = useAuth()
-  const isStaff = user?.is_staff ?? false
+  const isDesktop = useDesktopLayout()
+  const canManageMeetings = user?.capabilities.manage_meetings ?? false
   const canUseTeams = user?.capabilities.view_teams ?? false
 
   useEffect(() => {
@@ -137,7 +139,7 @@ export function CalendarApp() {
   }, [scope, refreshKey])
 
   useEffect(() => {
-    if (!isStaff || !canUseTeams) return
+    if (!canManageMeetings || !canUseTeams) return
     let cancelled = false
     fetchTeams()
       .then((data) => {
@@ -145,7 +147,7 @@ export function CalendarApp() {
       })
       .catch(() => { /* team select stays empty */ })
     return () => { cancelled = true }
-  }, [isStaff, canUseTeams])
+  }, [canManageMeetings, canUseTeams])
 
   const changeScope = (next: MeetingScope) => {
     if (next === scope) return
@@ -271,7 +273,7 @@ export function CalendarApp() {
             ))}
           </div>
 
-          {isStaff && (
+          {canManageMeetings && (
             <Button size="sm" onClick={() => setShowForm((open) => !open)}>
               <Plus size={16} />
               <span className="hidden sm:inline">New meeting</span>
@@ -286,7 +288,7 @@ export function CalendarApp() {
         </div>
       )}
 
-      {isStaff && showForm && (
+      {canManageMeetings && showForm && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Schedule a meeting</CardTitle>
@@ -397,8 +399,10 @@ export function CalendarApp() {
               <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted-foreground">
                 {WEEKDAYS.map((day, i) => (
                   <div key={day}>
-                    <span className="hidden md:inline">{day}</span>
-                    <span className="md:hidden">{WEEKDAYS_SHORT[i]}</span>
+                    <span className={isDesktop ? 'inline' : 'hidden'}>{day}</span>
+                    <span className={isDesktop ? 'hidden' : 'inline'}>
+                      {WEEKDAYS_SHORT[i]}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -406,7 +410,15 @@ export function CalendarApp() {
               <div className="grid grid-cols-7 gap-1">
                 {monthCells(month).map((day, index) => {
                   if (!day) {
-                    return <div key={`empty-${index}`} className="min-h-11 rounded-lg md:min-h-24" />
+                    return (
+                      <div
+                        key={`empty-${index}`}
+                        className={cn(
+                          'rounded-lg',
+                          isDesktop ? 'min-h-24' : 'min-h-11',
+                        )}
+                      />
+                    )
                   }
                   const dayMeetings = meetingsByDay.get(dayKey(day)) ?? []
                   const hasMeetings = dayMeetings.length > 0
@@ -420,7 +432,7 @@ export function CalendarApp() {
                       key={dayKey(day)}
                       className={cn(
                         'relative rounded-lg border p-1 transition-colors',
-                        'min-h-11 md:min-h-24',
+                        isDesktop ? 'min-h-24' : 'min-h-11',
                         // Days without meetings stay visually quiet...
                         !hasMeetings && !isToday && 'border-border/60',
                         !hasMeetings && isSelected && !isToday && 'border-primary/50',
@@ -436,7 +448,8 @@ export function CalendarApp() {
                         type="button"
                         onClick={() => setSelectedDay(day)}
                         className={cn(
-                          'mx-auto flex h-5 w-5 items-center justify-center rounded-full text-xs md:hidden',
+                          'mx-auto h-5 w-5 items-center justify-center rounded-full text-xs',
+                          isDesktop ? 'hidden' : 'flex',
                           isToday && 'bg-primary font-bold text-primary-foreground',
                           !isToday && hasMeetings && 'font-bold text-primary',
                           !isToday && !hasMeetings && isSelected && 'bg-primary/15 text-primary',
@@ -449,7 +462,10 @@ export function CalendarApp() {
 
                       {/* Mobile: count badge + dots so busy days are obvious */}
                       {hasMeetings && (
-                        <div className="mt-0.5 flex justify-center md:hidden">
+                        <div className={cn(
+                          'mt-0.5 justify-center',
+                          isDesktop ? 'hidden' : 'flex',
+                        )}>
                           <span
                             className={cn(
                               'rounded-full px-1 text-[9px] font-semibold leading-4',
@@ -467,7 +483,8 @@ export function CalendarApp() {
                       <Link
                         href={`/dashboard/calendar/${isoDay(day)}`}
                         className={cn(
-                          'hidden text-xs hover:underline md:inline-block',
+                          'text-xs hover:underline',
+                          isDesktop ? 'inline-block' : 'hidden',
                           isToday && 'font-bold text-primary',
                           !isToday && hasMeetings && 'font-bold text-primary',
                           !isToday && !hasMeetings && 'font-medium text-muted-foreground',
@@ -475,7 +492,10 @@ export function CalendarApp() {
                       >
                         {day.getDate()}
                       </Link>
-                      <div className="mt-1 hidden space-y-0.5 md:block">
+                      <div className={cn(
+                        'mt-1 space-y-0.5',
+                        isDesktop ? 'block' : 'hidden',
+                      )}>
                         {dayMeetings.slice(0, 3).map((meeting) => (
                           <Link
                             key={meeting.id}
@@ -522,7 +542,7 @@ export function CalendarApp() {
 
           {/* Mobile agenda — the month grid is too small for detail on phones,
               so the selected day's meetings are listed in full underneath. */}
-          <Card className="md:hidden">
+          <Card className={isDesktop ? 'hidden' : 'block'}>
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center justify-between text-base">
                 <span>{relativeDay(selectedDay.toISOString())}</span>
@@ -632,7 +652,7 @@ export function CalendarApp() {
                                 Mine
                               </Badge>
                             )}
-                            {isStaff && (
+                            {canManageMeetings && (
                               <Button
                                 variant="ghost"
                                 size="icon"

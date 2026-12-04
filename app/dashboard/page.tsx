@@ -215,7 +215,7 @@ export default function DashboardPage() {
         }
         // Health is open to staff (whole portal) and committee owners (their
         // own committees), so the gate is the capability, not is_staff.
-        const showHealth = me.capabilities.view_document_health
+        const showHealth = me.features.document_health
         setCanViewHealth(showHealth)
         const [healthData, catData, meetingData] = await Promise.all([
           showHealth ? fetchDocumentHealth() : Promise.resolve(null),

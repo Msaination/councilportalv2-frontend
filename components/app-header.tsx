@@ -19,19 +19,20 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/components/auth-provider'
+import { useDesktopLayout } from '@/lib/use-desktop-layout'
 import { useRouter } from 'next/navigation'
 
 export function AppHeader({ onMenuClick }: { onMenuClick?: () => void }) {
   const { user } = useAuth()
   const router = useRouter()
+  const isDesktop = useDesktopLayout()
 
   return (
     <header className="flex h-14 items-center gap-4 bg-brand px-4 text-brand-foreground lg:px-6">
-      {onMenuClick && (
+      {onMenuClick && !isDesktop && (
         <Button
           variant="ghost"
           size="icon"
-          className="md:hidden"
           onClick={onMenuClick}
           aria-label="Open navigation menu"
         >

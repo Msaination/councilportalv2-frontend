@@ -292,19 +292,53 @@ export interface User {
   is_staff: boolean
   avatar: string
   capabilities: Capabilities
+  features: PortalFeatures
   active_team: ActiveTeam | null
   must_change_password: boolean
 }
 
 export interface Capabilities {
   view_teams: boolean
+  manage_teams: boolean
   share_files: boolean
+  comment_on_files: boolean
+  rate_files: boolean
   edit_employee_numbers: boolean
   manage_access: boolean
+  manage_content: boolean
+  view_meetings: boolean
+  manage_meetings: boolean
+  archive_meetings: boolean
+  view_platform_stats: boolean
   /** Staff and committee owners may open the Document Management health
    *  panel; owners see a report scoped to their own committees. */
   view_document_health: boolean
+  view_complaints: boolean
+  escalate_complaints: boolean
+  use_service_requests: boolean
 }
+
+export type CapabilityKey = keyof Capabilities
+
+/** Switchable modules returned by /api/auth/me. A false value means either
+ *  the module is off for this deployment or the user is not entitled. */
+export type PortalFeature =
+  | 'resources'
+  | 'committees'
+  | 'profiles'
+  | 'content_management'
+  | 'sharing'
+  | 'comments'
+  | 'ratings'
+  | 'calendar'
+  | 'archive'
+  | 'complaints'
+  | 'service_requests'
+  | 'analytics'
+  | 'document_health'
+  | 'access_admin'
+
+export type PortalFeatures = Record<PortalFeature, boolean>
 
 export interface ActiveTeam {
   id: number
@@ -319,7 +353,9 @@ export function isAdmin(user: User | null): boolean {
 }
 
 /** True when the user may upload/remove content. */
-export const canManageContent = isAdmin
+export function canManageContent(user: User | null): boolean {
+  return Boolean(user?.capabilities.manage_content)
+}
 
 export interface UploadLog {
   id: number
@@ -896,11 +932,7 @@ export interface UserAccess {
   ward: number | null
   must_change_password: boolean
   is_superuser: boolean
-  capabilities: {
-    view_teams: boolean
-    share_files: boolean
-    edit_employee_numbers: boolean
-  }
+  capabilities: Capabilities
 }
 
 // Bootstrap credential handed to admin-created users; they are forced to change
@@ -928,10 +960,7 @@ export async function fetchUserAccess(): Promise<UserAccess[]> {
   return apiFetch<UserAccess[]>('/api/access/users/')
 }
 
-export interface UserAccessChanges {
-  view_teams?: boolean
-  share_files?: boolean
-  edit_employee_numbers?: boolean
+export type UserAccessChanges = Partial<Capabilities> & {
   employee_number?: string
   cell_number?: string
   ward?: number | null

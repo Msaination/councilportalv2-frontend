@@ -25,7 +25,7 @@ export default function AnalyticsPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (authLoading || !user?.is_staff) return
+    if (authLoading || !user?.capabilities.view_platform_stats) return
 
     let cancelled = false
     Promise.all([
@@ -44,22 +44,23 @@ export default function AnalyticsPage() {
     })
 
     return () => { cancelled = true }
-  }, [authLoading, user?.is_staff])
+  }, [authLoading, user?.capabilities.view_platform_stats])
 
   if (authLoading) {
     return <div className="p-6 text-sm text-muted-foreground">Loading…</div>
   }
 
-  if (!user?.is_staff) {
+  if (!user?.capabilities.view_platform_stats) {
     return (
       <div className="p-6">
         <Card>
           <CardContent className="p-6 flex items-start gap-3">
             <AlertTriangle size={20} className="text-muted-foreground shrink-0 mt-0.5" />
             <div>
-              <p className="font-medium">Analytics is available to admins only</p>
+              <p className="font-medium">Analytics is not available</p>
               <p className="text-sm text-muted-foreground mt-1">
-                Ask an administrator if you need access to download statistics.
+                The module is switched off or your account has not been
+                granted platform-analytics access. Ask the superadmin.
               </p>
             </div>
           </CardContent>
