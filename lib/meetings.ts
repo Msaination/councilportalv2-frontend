@@ -1,5 +1,7 @@
 import type { Meeting } from '@/lib/api'
 
+const MEETING_TIME_ZONE = 'Africa/Johannesburg'
+
 /** Local YYYY-MM-DD key for a date. */
 export function isoDay(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -8,12 +10,13 @@ export function isoDay(date: Date): string {
 }
 
 /**
- * Primary call-to-action for a meeting, or null when the caller has nothing
- * they are allowed to open.
+ * Primary call-to-action for a meeting, or null when it has no related folder
+ * the caller is allowed to open.
  *
  * Archived meetings point at their sealed per-meeting folder: that is where
  * the agenda, minutes and annexures moved after the 24-hour staging window.
- * Upcoming meetings point at their active committee folder.
+ * Upcoming meetings point at their active committee folder when it is
+ * explicitly assigned or holds visible meeting records.
  *
  * Meeting visibility and document visibility are separate: a councillor may
  * see that ETHICS met on a date without being able to read its agenda. The
@@ -30,37 +33,18 @@ export function meetingAction(
     }
   }
 
-  if (meeting.folder_slug && meeting.can_open_folder) {
-    return {
-      href: `/dashboard/collections/${meeting.folder_slug}`,
-      label: `Open ${meeting.folder_title ?? 'folder'}`,
-    }
-  }
+  // `folder_slug` can refer to an automatically selected staging folder.
+  // It's related to the meeting when explicitly assigned or holding records.
+  const hasRelatedFolder = Boolean(
+    meeting.category_slug || (meeting.folder_slug && meeting.attachments?.length),
+  )
+  if (!hasRelatedFolder || !meeting.can_open_folder) return null
 
-  if (meeting.category_slug) {
-    // The folder is the meeting's records. If it is closed to the caller the
-    // meeting advertises nothing, even when a stray attachment happens to
-    // live in a folder they can open.
-    if (!meeting.can_open_folder) {
-      return null
-    }
-    return {
-      href: `/dashboard/collections/${meeting.category_slug}`,
-      label: `Open ${meeting.category_title ?? 'collection'}`,
-    }
+  const folderSlug = meeting.folder_slug ?? meeting.category_slug
+  return {
+    href: `/dashboard/collections/${folderSlug}`,
+    label: `Open ${meeting.folder_title ?? meeting.category_title ?? 'folder'}`,
   }
-
-  const attachments = meeting.attachments ?? []
-  if (attachments.length === 1) {
-    return { href: `/dashboard/assets/${attachments[0].id}`, label: 'Open document' }
-  }
-  if (attachments.length > 1) {
-    return {
-      href: `/dashboard/calendar/meetings/${meeting.id}`,
-      label: `Open ${attachments.length} documents`,
-    }
-  }
-  return null
 }
 
 /**
@@ -73,12 +57,13 @@ export function hasRestrictedRecords(meeting: Meeting): boolean {
 
 export function formatMeetingTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], {
-    hour: '2-digit', minute: '2-digit',
+    hour: '2-digit', minute: '2-digit', timeZone: MEETING_TIME_ZONE,
   })
 }
 
 export function formatMeetingDay(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    timeZone: MEETING_TIME_ZONE,
   })
 }

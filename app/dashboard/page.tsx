@@ -10,7 +10,7 @@ import {
   fetchDocumentHealth, type DocumentHealth,
 } from '@/lib/api'
 import { fetchRootCategories, checkJwtAuth, fetchMeetings, type Category, type Meeting } from '@/lib/api'
-import { isoDay } from '@/lib/meetings'
+import { formatMeetingTime, isoDay } from '@/lib/meetings'
 import {
   ArrowRight,
   CalendarDays,
@@ -183,13 +183,9 @@ function dayLabel(iso: string): string {
 }
 
 function timeRange(meeting: Meeting): string {
-  const start = new Date(meeting.starts_at).toLocaleTimeString([], {
-    hour: '2-digit', minute: '2-digit',
-  })
+  const start = formatMeetingTime(meeting.starts_at)
   if (!meeting.ends_at) return start
-  const end = new Date(meeting.ends_at).toLocaleTimeString([], {
-    hour: '2-digit', minute: '2-digit',
-  })
+  const end = formatMeetingTime(meeting.ends_at)
   return `${start} – ${end}`
 }
 

@@ -26,7 +26,9 @@ import {
   Lock, MapPin, Plus, Trash2, Users,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { hasRestrictedRecords, isoDay, meetingAction } from '@/lib/meetings'
+import {
+  formatMeetingTime, hasRestrictedRecords, isoDay, meetingAction,
+} from '@/lib/meetings'
 import { useDesktopLayout } from '@/lib/use-desktop-layout'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -55,15 +57,11 @@ function monthCells(month: Date): (Date | null)[] {
   return cells
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], {
-    hour: '2-digit', minute: '2-digit',
-  })
-}
-
 function timeRange(meeting: Meeting): string {
-  const start = formatTime(meeting.starts_at)
-  return meeting.ends_at ? `${start} – ${formatTime(meeting.ends_at)}` : start
+  const start = formatMeetingTime(meeting.starts_at)
+  return meeting.ends_at
+    ? `${start} – ${formatMeetingTime(meeting.ends_at)}`
+    : start
 }
 
 function isSameDay(a: Date, b: Date): boolean {
@@ -500,7 +498,7 @@ export function CalendarApp() {
                           <Link
                             key={meeting.id}
                             href={`/dashboard/calendar/${isoDay(day)}#meeting-${meeting.id}`}
-                            title={`${meeting.title} — ${formatTime(meeting.starts_at)}`}
+                            title={`${meeting.title} — ${formatMeetingTime(meeting.starts_at)}`}
                             className={cn(
                               'block truncate rounded px-1 py-0.5 text-[10px] font-medium leading-tight transition-colors',
                               meeting.is_mine
@@ -508,7 +506,7 @@ export function CalendarApp() {
                                 : 'bg-primary/15 text-foreground hover:bg-primary/25',
                             )}
                           >
-                            {formatTime(meeting.starts_at)} {meeting.title}
+                            {formatMeetingTime(meeting.starts_at)} {meeting.title}
                           </Link>
                         ))}
                         {dayMeetings.length > 3 && (
