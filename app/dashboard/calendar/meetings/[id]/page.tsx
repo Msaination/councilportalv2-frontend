@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { fetchMeeting, type Meeting } from '@/lib/api'
+import { useAuth } from '@/components/auth-provider'
 import {
   formatMeetingDay,
   formatMeetingTime,
@@ -19,6 +20,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import AttachFilesCard from '@/components/attach-files-card'
 import {
   ArrowLeft, ArrowRight, Clock, FolderOpen, Lock, MapPin, Users,
 } from 'lucide-react'
@@ -29,6 +31,23 @@ export default function MeetingDetailPage() {
   const [meeting, setMeeting] = useState<Meeting | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [managing, setManaging] = useState(false)
+  const { user } = useAuth()
+  // Staff stage the pack from this page. Ordinary councillors never see
+  // the button — the write stays gated server-side by CanManageMeetings.
+  const canManage = Boolean(
+    user && (user.is_staff || user.capabilities.manage_meetings),
+  )
+
+  const reload = () => {
+    if (!Number.isFinite(id)) return
+    setLoading(true)
+    setError(null)
+    fetchMeeting(id)
+      .then((data) => setMeeting(data))
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setLoading(false))
+  }
 
   useEffect(() => {
     if (!Number.isFinite(id)) return
@@ -152,7 +171,7 @@ export default function MeetingDetailPage() {
           </CardContent>
         </Card>
       ) : (
-        hasRestrictedRecords(meeting) && (
+        hasRestrictedRecords(meeting) ? (
           <Card>
             <CardContent className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
               <Lock size={14} />
@@ -160,7 +179,39 @@ export default function MeetingDetailPage() {
               committee members only. The date and time above remain visible.
             </CardContent>
           </Card>
+        ) : (
+          attachments.length === 0 && (
+            <Card>
+              <CardContent className="py-4 text-sm text-muted-foreground">
+                No documents attached yet. Staff can stage the agenda and
+                annexures with Attach files below.
+              </CardContent>
+            </Card>
+          )
         )
+      )}
+
+      {canManage && !managing && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="gap-1.5"
+          onClick={() => setManaging(true)}
+        >
+          <FolderOpen size={14} />
+          Attach files
+        </Button>
+      )}
+
+      {managing && meeting && (
+        <AttachFilesCard
+          meeting={meeting}
+          onSaved={(updated) => setMeeting(updated)}
+          onClose={() => {
+            setManaging(false)
+            reload()
+          }}
+        />
       )}
     </div>
   )

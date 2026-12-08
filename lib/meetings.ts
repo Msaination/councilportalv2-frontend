@@ -11,17 +11,32 @@ export function isoDay(date: Date): string {
  * Primary call-to-action for a meeting, or null when the caller has nothing
  * they are allowed to open.
  *
+ * Archived meetings point at their sealed per-meeting folder: that is where
+ * the agenda, minutes and annexures moved after the 24-hour staging window.
+ * Upcoming meetings point at their active committee folder.
+ *
  * Meeting visibility and document visibility are separate: a councillor may
  * see that ETHICS met on a date without being able to read its agenda. The
  * API already withholds the titles and sets `can_open_folder`, so this only
  * has to decline to render a button rather than guess.
- *
- * The collection is the destination when it is open to the caller — that is
- * the folder holding the meeting's records, not one document inside it.
  */
 export function meetingAction(
   meeting: Meeting,
 ): { href: string; label: string } | null {
+  if (meeting.archived_at && meeting.archive_slug) {
+    return {
+      href: `/dashboard/collections/${meeting.archive_slug}`,
+      label: 'Open archive',
+    }
+  }
+
+  if (meeting.folder_slug && meeting.can_open_folder) {
+    return {
+      href: `/dashboard/collections/${meeting.folder_slug}`,
+      label: `Open ${meeting.folder_title ?? 'folder'}`,
+    }
+  }
+
   if (meeting.category_slug) {
     // The folder is the meeting's records. If it is closed to the caller the
     // meeting advertises nothing, even when a stray attachment happens to

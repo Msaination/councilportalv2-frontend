@@ -474,6 +474,12 @@ export async function fetchFiles(category?: string): Promise<StoredFile[]> {
   return apiFetch<StoredFile[]>(`/api/files/${qs}`)
 }
 
+/** Search files by title/description — ACL-filtered server-side. */
+export async function searchFiles(query: string): Promise<StoredFile[]> {
+  const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''
+  return apiFetch<StoredFile[]>(`/api/files/${qs}`)
+}
+
 export async function fetchFile(id: string | number): Promise<StoredFile> {
   return apiFetch<StoredFile>(`/api/files/${id}/`)
 }
@@ -1038,6 +1044,14 @@ export interface Meeting {
   category: number | null
   category_title: string | null
   category_slug: string | null
+  /** Resources folder holding the meeting's documents — the explicit
+   *  collection, or the committee root when none is linked. */
+  folder_title: string | null
+  folder_slug: string | null
+  /** Sealed per-meeting archive folder, when the caller may open it. */
+  archive_slug: string | null
+  archived_at: string | null
+  archive_file_count: number
   /** True when the caller may open the meeting's collection. */
   can_open_folder: boolean
   /** Every document attached to the meeting that the caller may open. */
@@ -1061,6 +1075,8 @@ export interface MeetingPayload {
   starts_at: string
   ends_at?: string | null
   team?: number | null
+  /** File ids to attach. Each must be visible to the caller. */
+  file_ids?: number[]
 }
 
 export async function fetchMeetings(
@@ -1089,6 +1105,16 @@ export async function createMeeting(payload: MeetingPayload): Promise<Meeting> {
 
 export async function deleteMeeting(id: number): Promise<void> {
   await apiFetch(`/api/meetings/${id}/`, { method: 'DELETE' })
+}
+
+export async function updateMeeting(
+  id: number,
+  payload: Partial<MeetingPayload>,
+): Promise<Meeting> {
+  return apiFetch<Meeting>(`/api/meetings/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
 }
 
 // ─── Complaints replies ─────────────────────────────────────
