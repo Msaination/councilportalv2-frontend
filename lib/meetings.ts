@@ -15,8 +15,7 @@ export function isoDay(date: Date): string {
  *
  * Archived meetings point at their sealed per-meeting folder: that is where
  * the agenda, minutes and annexures moved after the 24-hour staging window.
- * Upcoming meetings point at their active committee folder when it is
- * explicitly assigned or holds visible meeting records.
+ * Upcoming meetings point at the active folder holding their records.
  *
  * Meeting visibility and document visibility are separate: a councillor may
  * see that ETHICS met on a date without being able to read its agenda. The
@@ -33,14 +32,16 @@ export function meetingAction(
     }
   }
 
-  // `folder_slug` can refer to an automatically selected staging folder.
-  // It's related to the meeting when explicitly assigned or holding records.
+  // `folder_slug` may be a staging fallback. It only counts as related when
+  // the meeting has visible records there; an explicit category is enough.
   const hasRelatedFolder = Boolean(
-    meeting.category_slug || (meeting.folder_slug && meeting.attachments?.length),
+    meeting.category_slug ||
+    (meeting.folder_slug && meeting.attachments?.length),
   )
   if (!hasRelatedFolder || !meeting.can_open_folder) return null
 
   const folderSlug = meeting.folder_slug ?? meeting.category_slug
+  if (!folderSlug) return null
   return {
     href: `/dashboard/collections/${folderSlug}`,
     label: `Open ${meeting.folder_title ?? meeting.category_title ?? 'folder'}`,
