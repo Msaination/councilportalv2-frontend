@@ -45,6 +45,11 @@ const CAPABILITY_LABELS: Record<CapabilityField, string> = {
 }
 
 const CAPABILITY_FIELDS = Object.keys(CAPABILITY_LABELS) as CapabilityField[]
+const WARD_REQUIRED_CAPABILITIES = new Set<CapabilityField>([
+  'view_complaints',
+  'escalate_complaints',
+  'use_service_requests',
+])
 
 export default function AccessPage() {
   const [users, setUsers] = useState<UserAccess[]>([])
@@ -164,13 +169,16 @@ export default function AccessPage() {
 
   const capabilityButton = (target: UserAccess, field: CapabilityField) => {
     const allowed = target.capabilities[field]
+    const wardRequired = target.ward == null &&
+      WARD_REQUIRED_CAPABILITIES.has(field)
     return (
       <Button
         key={field}
         variant={allowed ? 'default' : 'outline'}
         size="sm"
+        title={wardRequired ? 'Assign a ward before enabling this capability.' : undefined}
         disabled={
-          target.is_superuser || busyId === target.id ||
+          target.is_superuser || busyId === target.id || wardRequired ||
           (target.id === user?.id && field === 'manage_access')
         }
         onClick={() => toggle(target, field)}
@@ -278,11 +286,19 @@ export default function AccessPage() {
                 )}
 
                 {canManage && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {CAPABILITY_FIELDS.map((field) =>
-                      capabilityButton(row, field),
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {CAPABILITY_FIELDS.map((field) =>
+                        capabilityButton(row, field),
+                      )}
+                    </div>
+                    {row.ward == null && (
+                      <p className="text-xs text-muted-foreground">
+                        Assign a ward to enable Complaints, Escalate complaints,
+                        and Service requests.
+                      </p>
                     )}
-                  </div>
+                  </>
                 )}
               </li>
             ))}
