@@ -5,7 +5,7 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   createUser,
@@ -13,6 +13,7 @@ import {
   fetchUserAccess,
   updateUserAccess,
   type Capabilities,
+  type Representation,
   type UserAccess,
   type UserAccessChanges,
 } from '@/lib/api'
@@ -21,7 +22,16 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { PencilLine, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  PencilLine,
+  Search,
+  ShieldCheck,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react'
 
 type CapabilityField = keyof Capabilities
 
@@ -50,6 +60,52 @@ const SUPERUSER_EDITABLE_CAPABILITIES = new Set<CapabilityField>([
   'escalate_complaints',
   'use_service_requests',
 ])
+const SEARCH_DEBOUNCE_MS = 300
+
+type SortKey = 'username' | 'ward'
+
+const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: 'username', label: 'Username' },
+  { key: 'ward', label: 'Ward' },
+]
+
+function employeeSummary(row: UserAccess): string {
+  const employee = row.employee_number || 'No employee number'
+  const cell = row.cell_number || 'No cell number'
+  return `${employee} · ${cell}`
+}
+
+const REPRESENTATION_LABELS: Record<Representation, string> = {
+  ward: 'Ward councillor',
+  pr: 'Proportional rep.',
+  '': 'Not a councillor',
+}
+
+function isWardCouncillor(row: UserAccess): boolean {
+  return row.representation === 'ward'
+}
+
+function wardSummary(row: UserAccess): string {
+  return row.ward == null ? 'No ward assigned' : `Ward ${row.ward}`
+}
+
+/** Unassigned wards sort last so the list reads 1, 2, 3, … then blanks. */
+function compareByWard(a: UserAccess, b: UserAccess): number {
+  if (a.ward !== b.ward) {
+    if (a.ward == null) return 1
+    if (b.ward == null) return -1
+    return a.ward - b.ward
+  }
+  return a.username.localeCompare(b.username)
+}
+
+function sortUsers(users: UserAccess[], key: SortKey): UserAccess[] {
+  const sorted = [...users]
+  sorted.sort(key === 'ward'
+    ? compareByWard
+    : (a, b) => a.username.localeCompare(b.username))
+  return sorted
+}
 
 export default function AccessPage() {
   const [users, setUsers] = useState<UserAccess[]>([])
@@ -66,32 +122,61 @@ export default function AccessPage() {
   const [newCellNumber, setNewCellNumber] = useState('')
   const [creating, setCreating] = useState(false)
   const [createdNote, setCreatedNote] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
+  const [sortKey, setSortKey] = useState<SortKey>('username')
+  const [usersOpen, setUsersOpen] = useState(false)
   const router = useRouter()
   const { user } = useAuth()
 
   const canManage = user?.capabilities.manage_access ?? false
   const canEditEmployee = user?.capabilities.edit_employee_numbers ?? false
   const canEditWard = canManage || canEditEmployee
+  const sortedUsers = useMemo(() => sortUsers(users, sortKey), [users, sortKey])
 
   useEffect(() => {
     let cancelled = false
-    fetchUserAccess()
-      .then((data) => {
-        if (!cancelled) setUsers(data)
-      })
-      .catch((e) => {
-        if (cancelled) return
-        if ((e as Error).message.includes('Not authenticated')) {
-          router.push('/login')
-        } else {
-          setError('Access denied. You cannot manage user access.')
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => { cancelled = true }
-  }, [router])
+    const timer = setTimeout(() => {
+      fetchUserAccess(search)
+        .then((data) => {
+          if (cancelled) return
+          setUsers(data)
+
+        })
+        .catch((e) => {
+          if (cancelled) return
+          if ((e as Error).message.includes('Not authenticated')) {
+            router.push('/login')
+          } else {
+            setError('Access denied. You cannot manage user access.')
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+    }, search ? SEARCH_DEBOUNCE_MS : 0)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [router, search])
+
+  const toggleExpanded = (userId: number) => {
+    if (!expandedIds.has(userId)) {
+      // Open just one row at a time so long lists stay scannable.
+      setEditingId(null)
+      setEditingWardId(null)
+    }
+    setExpandedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(userId)) {
+        next.delete(userId)
+      } else {
+        next.add(userId)
+      }
+      return next
+    })
+  }
 
   const scrollToDraft = (target: UserAccess) => {
     setEditingId(target.id)
@@ -248,45 +333,132 @@ export default function AccessPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldCheck size={18} /> Users
-          </CardTitle>
+          <button
+            type="button"
+            className="flex items-center gap-2 text-left"
+            aria-expanded={usersOpen}
+            onClick={() => setUsersOpen((prev) => !prev)}
+          >
+            {usersOpen
+              ? <ChevronDown size={16} className="shrink-0" />
+              : <ChevronRight size={16} className="shrink-0" />}
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldCheck size={18} /> Users
+              <span className="text-sm font-normal text-muted-foreground">
+                {users.length} {users.length === 1 ? 'user' : 'users'}
+              </span>
+            </CardTitle>
+          </button>
         </CardHeader>
+        {usersOpen && (
         <CardContent>
-          <ul className="divide-y">
-            {users.map((row) => (
-              <li key={row.id} className="py-4 space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div className="relative pb-3">
+            <Search
+              size={16}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, username, email, employee or cell number"
+              aria-label="Search users"
+              className="pl-9"
+            />
+            {search && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="absolute right-1 top-1/2 -translate-y-1/2"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2 pt-2 text-sm">
+            <span className="text-muted-foreground">Sort by</span>
+            {SORT_OPTIONS.map(({ key, label }) => (
+              <Button
+                key={key}
+                variant={sortKey === key ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={sortKey === key}
+                onClick={() => setSortKey(key)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div className="flex items-center gap-3 pb-2 text-xs font-medium text-muted-foreground border-b">
+            <span className="flex-1 pl-7">User</span>
+            <span className="min-w-36">Representation</span>
+            <span className="min-w-28">Ward</span>
+            <span className="min-w-44">Password</span>
+          </div>
+          <ul>
+            {sortedUsers.map((row, index) => {
+              const isExpanded = expandedIds.has(row.id)
+              const wardCouncillor = isWardCouncillor(row)
+              return (
+              <li
+                key={row.id}
+                className={`py-2 px-1 rounded ${index % 2 === 1 ? 'bg-muted/50' : ''}`}
+              >
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    className="flex flex-1 flex-wrap items-center gap-2 min-w-0 text-left"
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpanded(row.id)}
+                  >
+                    {isExpanded ? (
+                      <ChevronDown size={16} className="shrink-0" />
+                    ) : (
+                      <ChevronRight size={16} className="shrink-0" />
+                    )}
                     <Users size={16} className="shrink-0" />
                     <span className="font-medium truncate">{row.username}</span>
                     {row.is_superuser && (
                       <Badge variant="secondary">superadmin</Badge>
                     )}
-                    {row.must_change_password && (
-                      <Badge variant="outline">password change pending</Badge>
-                    )}
-                  </div>
+                  </button>
 
-                  {canEditEmployee && editingId !== row.id && (
-                    <div className="flex items-center gap-2 text-sm shrink-0">
-                      <span className="text-muted-foreground">
-                        {row.employee_number || 'No employee number'}
-                        {' · '}
-                        {row.cell_number || 'No cell number'}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busyId === row.id}
-                        onClick={() => scrollToDraft(row)}
-                      >
-                        <PencilLine size={14} /> Edit
-                      </Button>
-                    </div>
-                  )}
+                  <span
+                    className={`min-w-36 text-sm ${wardCouncillor ? 'font-medium' : 'text-muted-foreground'}`}
+                  >
+                    {REPRESENTATION_LABELS[row.representation]}
+                  </span>
+                  <span
+                    className={`min-w-28 text-sm ${wardCouncillor ? 'font-medium' : 'text-muted-foreground'}`}
+                  >
+                    {wardSummary(row)}
+                  </span>
+                  <span className="min-w-44">
+                    {row.must_change_password && (
+                      <Badge className="bg-destructive text-white">
+                        password change pending
+                      </Badge>
+                    )}
+                  </span>
                 </div>
 
+                {canEditEmployee && editingId !== row.id && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground pl-8">
+                    <span>{employeeSummary(row)}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busyId === row.id}
+                      onClick={() => scrollToDraft(row)}
+                    >
+                      <PencilLine size={14} /> Edit
+                    </Button>
+                  </div>
+                )}
+
+                {isExpanded && (
+                <div className="space-y-2 pt-2 pl-8">
                 {canEditWard && (
                   editingWardId === row.id ? (
                     <div className="flex items-center gap-2">
@@ -381,10 +553,21 @@ export default function AccessPage() {
                     )}
                   </>
                 )}
+                </div>
+                )}
               </li>
-            ))}
+              )
+            })}
+            {users.length === 0 && (
+              <li className="py-6 text-center text-sm text-muted-foreground">
+                {search.trim()
+                  ? `No users match “${search.trim()}”.`
+                  : 'No users found.'}
+              </li>
+            )}
           </ul>
         </CardContent>
+        )}
       </Card>
 
       {canManage && (

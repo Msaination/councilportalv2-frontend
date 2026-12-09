@@ -373,6 +373,34 @@ export interface DownloadLog {
   downloaded_at: string
 }
 
+export interface UserActivity {
+  id: number
+  username: string
+  first_name: string
+  last_name: string
+  is_superuser: boolean
+  representation: Representation
+  ward: number | null
+  date_joined: string
+  last_login: string | null
+  download_count: number
+  upload_count: number
+}
+
+export interface ActivityEvent {
+  id: string
+  type: 'download' | 'upload'
+  user_id: number | null
+  username: string
+  file: string
+  at: string
+}
+
+export interface UserActivityReport {
+  users: UserActivity[]
+  timeline: ActivityEvent[]
+}
+
 export interface StatsSummary {
   total_downloads: number
   total_uploads: number
@@ -667,6 +695,12 @@ export async function fetchUploadLogs(): Promise<UploadLog[]> {
   return apiFetch<UploadLog[]>('/api/admin/stats/uploads/')
 }
 
+/** Per-user history, optionally narrowed to one user with `userId`. */
+export async function fetchUserActivity(userId?: number): Promise<UserActivityReport> {
+  const query = userId == null ? '' : `?user=${userId}`
+  return apiFetch<UserActivityReport>(`/api/admin/stats/user-activity/${query}`)
+}
+
 // ─── Complaints (CMS gateway, ward-filtered server-side) ────
 
 export interface Complaint {
@@ -929,6 +963,9 @@ export async function removeTeamMember(
 
 // ─── Access control (superadmin) ───────────────────────────
 
+/** Mirrors UserProfile.Representation; blank when no seat is recorded. */
+export type Representation = '' | 'ward' | 'pr'
+
 export interface UserAccess {
   id: number
   username: string
@@ -936,6 +973,7 @@ export interface UserAccess {
   employee_number: string | null
   cell_number: string | null
   ward: number | null
+  representation: Representation
   must_change_password: boolean
   is_superuser: boolean
   capabilities: Capabilities
@@ -962,8 +1000,11 @@ export async function createUser(data: CreateUserPayload): Promise<UserAccess> {
   })
 }
 
-export async function fetchUserAccess(): Promise<UserAccess[]> {
-  return apiFetch<UserAccess[]>('/api/access/users/')
+/** `search` is matched server-side against username, name, email, employee
+ *  and cell numbers. */
+export async function fetchUserAccess(search = ''): Promise<UserAccess[]> {
+  const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''
+  return apiFetch<UserAccess[]>(`/api/access/users/${query}`)
 }
 
 export type UserAccessChanges = Partial<Capabilities> & {

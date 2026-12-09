@@ -7,14 +7,26 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import {
-  fetchStatsSummary, fetchDownloadLogs, fetchUploadLogs,
-  type StatsSummary, type DownloadLog, type UploadLog,
+  fetchStatsSummary, fetchDownloadLogs, fetchUploadLogs, fetchUserActivity,
+  type ActivityEvent, type StatsSummary, type DownloadLog, type UploadLog,
+  type UserActivity,
 } from '@/lib/api'
 import { useAuth } from '@/components/auth-provider'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { BarChart3, Download, Upload, AlertTriangle } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import {
+  BarChart3, ChevronDown, ChevronRight, Download, Upload, AlertTriangle,
+  Search, X,
+} from 'lucide-react'
+
+const REPRESENTATION_LABELS: Record<UserActivity['representation'], string> = {
+  ward: 'Ward councillor',
+  pr: 'Proportional rep.',
+  '': 'Not a councillor',
+}
 
 export default function AnalyticsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -157,6 +169,8 @@ export default function AnalyticsPage() {
         </Card>
       )}
 
+      <UserHistory />
+
       <ActivityTable
         title="Recent downloads"
         empty="No downloads recorded yet."
@@ -171,6 +185,7 @@ export default function AnalyticsPage() {
       <ActivityTable
         title="Recent uploads"
         empty="No uploads recorded yet."
+        collapsible
         rows={uploads.map((log) => ({
           id: `u-${log.id}`,
           name: log.file,
@@ -182,6 +197,208 @@ export default function AnalyticsPage() {
   )
 }
 
+function formatTimestamp(value: string | null): string {
+  return value ? new Date(value).toLocaleString() : '—'
+}
+
+function EventLabel({ event }: { event: ActivityEvent }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {event.type === 'download' ? <Download size={12} /> : <Upload size={12} />}
+      {event.type}
+    </span>
+  )
+}
+
+/** Card whose header toggles the body, so long tables can be folded away. */
+function CollapsibleCard({
+  title, defaultOpen = false, headerExtra, children,
+}: {
+  title: React.ReactNode
+  defaultOpen?: boolean
+  headerExtra?: React.ReactNode
+  children: React.ReactNode
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <Card>
+      <CardHeader>
+        <button
+          type="button"
+          className="flex items-center gap-2 text-base font-semibold text-left w-full"
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+        >
+          {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          {title}
+          {headerExtra && (
+            <span className="ml-auto text-sm font-normal text-muted-foreground">
+              {headerExtra}
+            </span>
+          )}
+        </button>
+      </CardHeader>
+      {open && children}
+    </Card>
+  )
+}
+
+/** Per-user history: summary row per user, expanding to their event feed. */
+function UserHistory() {
+  const [users, setUsers] = useState<UserActivity[]>([])
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [timeline, setTimeline] = useState<ActivityEvent[]>([])
+  const [search, setSearch] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchUserActivity(selectedId ?? undefined)
+      .then((report) => {
+        if (cancelled) return
+        setUsers(report.users)
+        setTimeline(report.timeline)
+        setError(null)
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError((e as Error).message)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [selectedId])
+
+  const query = search.trim().toLowerCase()
+  const visibleUsers = query
+    ? users.filter((u) => u.username.toLowerCase().includes(query))
+    : users
+
+  return (
+    <CollapsibleCard
+      title="User login &amp; activity history"
+      headerExtra={`${users.length} ${users.length === 1 ? 'user' : 'users'}`}
+    >
+      <CardHeader className="pt-0">
+        {selectedId == null && (
+          <div className="relative pt-2">
+            <Search
+              size={16}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter users"
+              aria-label="Filter users"
+              className="pl-9"
+            />
+          </div>
+        )}
+        {selectedId != null && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start mt-2"
+            onClick={() => setSelectedId(null)}
+          >
+            <X size={14} /> Show all users
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        {loading && (
+          <p className="text-sm text-muted-foreground">Loading activity…</p>
+        )}
+        {!loading && !error && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="py-2 font-medium" />
+                  <th className="py-2 font-medium">User</th>
+                  <th className="py-2 font-medium">Representation</th>
+                  <th className="py-2 font-medium">Ward</th>
+                  <th className="py-2 font-medium">Last login</th>
+                  <th className="py-2 font-medium text-right">Downloads</th>
+                  <th className="py-2 font-medium text-right">Uploads</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleUsers.map((user, index) => {
+                  const isOpen = user.id === selectedId
+                  const userEvents = isOpen
+                    ? timeline.filter((event) => event.user_id === user.id)
+                    : []
+                  return (
+                    <Fragment key={user.id}>
+                      <tr
+                        className={`border-b border-border cursor-pointer ${index % 2 === 1 ? 'bg-muted/50' : ''}`}
+                        onClick={() => setSelectedId(isOpen ? null : user.id)}
+                      >
+                        <td className="py-2 w-6">
+                          {isOpen
+                            ? <ChevronDown size={14} />
+                            : <ChevronRight size={14} />}
+                        </td>
+                        <td className="py-2 pr-4 font-medium">{user.username}</td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {REPRESENTATION_LABELS[user.representation]}
+                        </td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {user.ward ?? '—'}
+                        </td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {formatTimestamp(user.last_login)}
+                        </td>
+                        <td className="py-2 text-right tabular-nums">
+                          {user.download_count}
+                        </td>
+                        <td className="py-2 text-right tabular-nums">
+                          {user.upload_count}
+                        </td>
+                      </tr>
+                      {isOpen && (
+                        <tr className="border-b border-border bg-muted/30">
+                          <td />
+                          <td colSpan={6} className="py-2">
+                            {userEvents.length === 0 ? (
+                              <p className="text-xs text-muted-foreground">
+                                No downloads or uploads recorded.
+                              </p>
+                            ) : (
+                              <ul className="space-y-1">
+                                {userEvents.map((event) => (
+                                  <li
+                                    key={event.id}
+                                    className="flex items-center gap-3 text-xs"
+                                  >
+                                    <EventLabel event={event} />
+                                    <span className="truncate flex-1">{event.file}</span>
+                                    <span className="text-muted-foreground tabular-nums">
+                                      {formatTimestamp(event.at)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </CollapsibleCard>
+  )
+}
+
 interface ActivityRow {
   id: string
   name: string
@@ -190,45 +407,60 @@ interface ActivityRow {
 }
 
 function ActivityTable({
-  title, empty, rows,
+  title, empty, rows, collapsible = false,
 }: {
   title: string
   empty: string
   rows: ActivityRow[]
+  collapsible?: boolean
 }) {
+  if (collapsible) {
+    return (
+      <CollapsibleCard title={title} headerExtra={`${rows.length} entries`}>
+        <CardContent>
+          <ActivityTableBody empty={empty} rows={rows} />
+        </CardContent>
+      </CollapsibleCard>
+    )
+  }
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{empty}</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="py-2 font-medium">File</th>
-                  <th className="py-2 font-medium">User</th>
-                  <th className="py-2 font-medium">When</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id} className="border-b border-border last:border-0">
-                    <td className="py-2 pr-4 truncate max-w-xs">{row.name}</td>
-                    <td className="py-2 pr-4">{row.who}</td>
-                    <td className="py-2 text-muted-foreground">
-                      {new Date(row.when).toLocaleString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <ActivityTableBody empty={empty} rows={rows} />
       </CardContent>
     </Card>
+  )
+}
+
+function ActivityTableBody({ empty, rows }: { empty: string; rows: ActivityRow[] }) {
+  if (rows.length === 0) {
+    return <p className="text-sm text-muted-foreground">{empty}</p>
+  }
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <th className="py-2 font-medium">File</th>
+            <th className="py-2 font-medium">User</th>
+            <th className="py-2 font-medium">When</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-b border-border last:border-0">
+              <td className="py-2 pr-4 truncate max-w-xs">{row.name}</td>
+              <td className="py-2 pr-4">{row.who}</td>
+              <td className="py-2 text-muted-foreground">
+                {new Date(row.when).toLocaleString()}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
