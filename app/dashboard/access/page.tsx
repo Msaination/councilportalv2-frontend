@@ -45,7 +45,7 @@ const CAPABILITY_LABELS: Record<CapabilityField, string> = {
 }
 
 const CAPABILITY_FIELDS = Object.keys(CAPABILITY_LABELS) as CapabilityField[]
-const WARD_REQUIRED_CAPABILITIES = new Set<CapabilityField>([
+const SUPERUSER_EDITABLE_CAPABILITIES = new Set<CapabilityField>([
   'view_complaints',
   'escalate_complaints',
   'use_service_requests',
@@ -58,6 +58,8 @@ export default function AccessPage() {
   const [error, setError] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [employeeDraft, setEmployeeDraft] = useState('')
+  const [editingWardId, setEditingWardId] = useState<number | null>(null)
+  const [wardDraft, setWardDraft] = useState('')
   const [newUsername, setNewUsername] = useState('')
   const [newEmail, setNewEmail] = useState('')
   const [newEmployeeNumber, setNewEmployeeNumber] = useState('')
@@ -68,8 +70,8 @@ export default function AccessPage() {
   const { user } = useAuth()
 
   const canManage = user?.capabilities.manage_access ?? false
-  const canEditEmployee = canManage ||
-    (user?.capabilities.edit_employee_numbers ?? false)
+  const canEditEmployee = user?.capabilities.edit_employee_numbers ?? false
+  const canEditWard = canManage || canEditEmployee
 
   useEffect(() => {
     let cancelled = false
@@ -132,6 +134,34 @@ export default function AccessPage() {
     }
   }
 
+  const editWard = (target: UserAccess) => {
+    setEditingWardId(target.id)
+    setWardDraft(target.ward?.toString() ?? '')
+  }
+
+  const saveWard = async (target: UserAccess) => {
+    const rawWard = wardDraft.trim()
+    const ward = rawWard ? Number(rawWard) : null
+    if (ward !== null && (!Number.isInteger(ward) || ward < 1 || ward > 999)) {
+      setError('Ward must be a whole number between 1 and 999.')
+      return
+    }
+
+    setBusyId(target.id)
+    setError(null)
+    try {
+      const updated = await updateUserAccess(target.id, { ward })
+      setUsers((prev) =>
+        prev.map((row) => (row.id === target.id ? updated : row)),
+      )
+      setEditingWardId(null)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault()
     setCreating(true)
@@ -169,16 +199,14 @@ export default function AccessPage() {
 
   const capabilityButton = (target: UserAccess, field: CapabilityField) => {
     const allowed = target.capabilities[field]
-    const wardRequired = target.ward == null &&
-      WARD_REQUIRED_CAPABILITIES.has(field)
     return (
       <Button
         key={field}
         variant={allowed ? 'default' : 'outline'}
         size="sm"
-        title={wardRequired ? 'Assign a ward before enabling this capability.' : undefined}
         disabled={
-          target.is_superuser || busyId === target.id || wardRequired ||
+          (target.is_superuser && !SUPERUSER_EDITABLE_CAPABILITIES.has(field)) ||
+          busyId === target.id ||
           (target.id === user?.id && field === 'manage_access')
         }
         onClick={() => toggle(target, field)}
@@ -202,8 +230,8 @@ export default function AccessPage() {
       <div>
         <h1 className="text-2xl font-bold">Access Control</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          The superadmin grants capabilities. Assigned users may only edit
-          employee numbers.
+          Access managers can grant capabilities. Assign a ward before
+          enabling ward-based features.
         </p>
       </div>
 
@@ -259,6 +287,52 @@ export default function AccessPage() {
                   )}
                 </div>
 
+                {canEditWard && (
+                  editingWardId === row.id ? (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={1}
+                        max={999}
+                        value={wardDraft}
+                        onChange={(e) => setWardDraft(e.target.value)}
+                        placeholder="Ward (1-999; blank to clear)"
+                        aria-label="Ward number"
+                        disabled={busyId === row.id}
+                      />
+                      <Button
+                        size="sm"
+                        disabled={busyId === row.id}
+                        onClick={() => saveWard(row)}
+                      >
+                        Save ward
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busyId === row.id}
+                        onClick={() => setEditingWardId(null)}
+                      >
+                        <X size={14} />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="text-muted-foreground">
+                        {row.ward == null ? 'No ward assigned' : `Ward ${row.ward}`}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busyId === row.id}
+                        onClick={() => editWard(row)}
+                      >
+                        <PencilLine size={14} /> Edit ward
+                      </Button>
+                    </div>
+                  )
+                )}
+
                 {canEditEmployee && editingId === row.id && (
                   <div className="flex items-center gap-2">
                     <Input
@@ -292,10 +366,17 @@ export default function AccessPage() {
                         capabilityButton(row, field),
                       )}
                     </div>
+                    {row.is_superuser && (
+                      <p className="text-xs text-muted-foreground">
+                        Superadmins always keep other admin capabilities.
+                        Complaints and service-request access can be changed
+                        here.
+                      </p>
+                    )}
                     {row.ward == null && (
                       <p className="text-xs text-muted-foreground">
-                        Assign a ward to enable Complaints, Escalate complaints,
-                        and Service requests.
+                        Complaints, Escalate complaints, and Service requests
+                        require a ward to work.
                       </p>
                     )}
                   </>
