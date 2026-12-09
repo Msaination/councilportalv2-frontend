@@ -13,6 +13,8 @@ import {
   CalendarDays,
   Folder,
   Inbox,
+  BookOpen,
+  Archive,
   Share2,
   BarChart3,
   Users,
@@ -40,51 +42,69 @@ interface NavItem {
   accent?: 'orange'
 }
 
-const navItems: NavItem[] = [
-  { label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
-  {
-    label: 'Calendar', icon: CalendarDays, href: '/dashboard/calendar',
-    feature: 'calendar',
-  },
-  {
-    label: 'Resources', icon: Folder, href: '/dashboard/collections',
-    feature: 'resources',
-  },
-  // Ordinary member access (§6.5) — every ward councillor sees their own.
-  // Named after the source system so the page reads as an integration, not as
-  // a second inbox that happens to live here.
-  {
-    label: 'Service Requests',
-    description: 'Councillor service requests',
-    icon: Wrench,
-    href: '/dashboard/service-requests',
-    feature: 'service_requests',
-  },
-  {
-    label: 'CCMS',
-    description: 'Complaints Management',
-    icon: Inbox,
-    href: '/dashboard/complaints',
-    feature: 'complaints',
-    accent: 'orange',
-  },
-  {
-    label: 'Shared Links', icon: Share2, href: '/dashboard/shared',
-    feature: 'sharing',
-  },
-  {
-    label: 'Analytics', icon: BarChart3, href: '/dashboard/analytics',
-    feature: 'analytics',
-  },
-  {
-    label: 'Committee', icon: Users, href: '/dashboard/team',
-    feature: 'committees',
-  },
-  {
-    label: 'Access', icon: ShieldCheck, href: '/dashboard/access',
-    feature: 'access_admin',
-  },
-  { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
+const navSections: NavItem[][] = [
+  [
+    { label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
+    {
+      label: 'Calendar', icon: CalendarDays, href: '/dashboard/calendar',
+      feature: 'calendar',
+    },
+    {
+      label: 'Resources', icon: Folder, href: '/dashboard/collections',
+      feature: 'resources',
+    },
+    {
+      label: 'Library', icon: BookOpen, href: '/dashboard/categories/libray',
+      feature: 'resources',
+    },
+    {
+      label: 'Committees', icon: Users, href: '/dashboard/team',
+      feature: 'committees',
+    },
+    {
+      // The archive root/year folders are navigable to authenticated users;
+      // individual meeting folders enforce their own access rules.
+      label: 'Archives', icon: Archive,
+      href: '/dashboard/collections/meeting-archive',
+    },
+  ],
+  [
+    {
+      label: 'CCMS',
+      description: 'Complaints Management',
+      icon: Inbox,
+      href: '/dashboard/complaints',
+      feature: 'complaints',
+      accent: 'orange',
+    },
+    // Ordinary member access (§6.5) — every ward councillor sees their own.
+    // Named after the source system so the page reads as an integration, not
+    // as a second inbox that happens to live here.
+    {
+      label: 'Service Requests',
+      description: 'Councillor service requests',
+      icon: Wrench,
+      href: '/dashboard/service-requests',
+      feature: 'service_requests',
+    },
+  ],
+  [
+    { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
+  ],
+  [
+    {
+      label: 'Shared Links', icon: Share2, href: '/dashboard/shared',
+      feature: 'sharing',
+    },
+    {
+      label: 'Analytics', icon: BarChart3, href: '/dashboard/analytics',
+      feature: 'analytics',
+    },
+    {
+      label: 'Access', icon: ShieldCheck, href: '/dashboard/access',
+      feature: 'access_admin',
+    },
+  ],
 ]
 
 export function AppSidebar({
@@ -101,10 +121,12 @@ export function AppSidebar({
   // returns to the inline sidebar.
   const isDesktop = useDesktopLayout()
 
-  const visibleItems = navItems.filter((item) => {
-    if (!user) return false
-    return !item.feature || user.features?.[item.feature]
-  })
+  const visibleSections = navSections
+    .map((section) => section.filter((item) => {
+      if (!user) return false
+      return !item.feature || user.features?.[item.feature]
+    }))
+    .filter((section) => section.length > 0)
 
   return (
     <>
@@ -143,44 +165,54 @@ export function AppSidebar({
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 py-4 space-y-1">
-          {visibleItems.map((item) => {
-            const isActive = pathname === item.href
-            const Icon = item.icon
-            const isIntegration = item.accent === 'orange'
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => onOpenChange(false)}
-                className={cn(
-                  'flex items-center gap-3 px-3 text-sm font-medium rounded-md transition-colors',
-                  item.description ? 'py-2 min-h-10' : 'h-10',
-                  isActive
-                    ? 'bg-secondary text-secondary-foreground'
-                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                )}
-              >
-                <Icon
-                  size={18}
-                  className={cn(
-                    'shrink-0',
-                    isIntegration && 'text-orange-400',
-                  )}
-                />
-                <span className="flex min-w-0 flex-col leading-tight">
-                  <span className={cn(isIntegration && 'text-orange-500')}>
-                    {item.label}
-                  </span>
-                  {item.description && (
-                    <span className="text-[11px] font-normal text-muted-foreground">
-                      {item.description}
+        <nav className="flex-1 overflow-y-auto py-4">
+          {visibleSections.map((section, sectionIndex) => (
+            <div
+              key={section[0].href}
+              className={cn(
+                'space-y-1',
+                sectionIndex > 0 && 'mt-3 border-t border-border pt-3',
+              )}
+            >
+              {section.map((item) => {
+                const isActive = pathname === item.href
+                const Icon = item.icon
+                const isIntegration = item.accent === 'orange'
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => onOpenChange(false)}
+                    className={cn(
+                      'flex items-center gap-3 px-3 text-sm font-medium rounded-md transition-colors',
+                      item.description ? 'py-2 min-h-10' : 'h-10',
+                      isActive
+                        ? 'bg-secondary text-secondary-foreground'
+                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                    )}
+                  >
+                    <Icon
+                      size={18}
+                      className={cn(
+                        'shrink-0',
+                        isIntegration && 'text-orange-400',
+                      )}
+                    />
+                    <span className="flex min-w-0 flex-col leading-tight">
+                      <span className={cn(isIntegration && 'text-orange-500')}>
+                        {item.label}
+                      </span>
+                      {item.description && (
+                        <span className="text-[11px] font-normal text-muted-foreground">
+                          {item.description}
+                        </span>
+                      )}
                     </span>
-                  )}
-                </span>
-              </Link>
-            )
-          })}
+                  </Link>
+                )
+              })}
+            </div>
+          ))}
         </nav>
       </aside>
     </>

@@ -221,7 +221,7 @@ export default function DashboardPage() {
           fetchMeetings('all'),
         ])
         setHealth(healthData)
-        setCategories(catData)
+        setCategories(catData.filter((category) => category.slug !== 'meeting-archive'))
         setMeetings(meetingData.slice(0, 3))
       } catch (e) {
         if ((e as Error).message.includes('Not authenticated')) {
