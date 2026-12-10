@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import AttachFilesCard from '@/components/attach-files-card'
+import { FileWithPreview } from '@/components/file-card'
 import {
   ArrowLeft, ArrowRight, Clock, FolderOpen, Lock, MapPin, Users,
 } from 'lucide-react'
@@ -158,16 +159,22 @@ export default function MeetingDetailPage() {
               </Button>
             )}
           </CardHeader>
-          <CardContent className="space-y-1.5">
-            {attachments.map((attachment) => (
-              <Link
-                key={attachment.id}
-                href={`/dashboard/assets/${attachment.id}`}
-                className="block text-primary hover:underline"
-              >
-                {attachment.title}
-              </Link>
-            ))}
+          <CardContent>
+            {attachments.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No documents attached yet.
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {attachments.map((attachment) => (
+                  <FileWithPreview
+                    key={attachment.id}
+                    file={attachment}
+                    showImagePreview
+                  />
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       ) : (

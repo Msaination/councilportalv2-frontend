@@ -5,10 +5,10 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { StoredFile } from '@/lib/api'
-import { downloadFile, downloadFileBlob } from '@/lib/api'
+import { downloadFile, downloadFileBlob, fetchInlineFileBlob } from '@/lib/api'
 import { formatFileSize } from '@/lib/file-types'
 import { FileTypeBadge } from '@/components/file-type-badge'
 import { Download, Star, Trash2 } from 'lucide-react'
@@ -24,11 +24,13 @@ interface Props {
   /** Show a per-file delete button when the caller allows it. */
   onDelete?: () => void
   deleting?: boolean
+  /** Extra content rendered inside the card body, above the download button. */
+  extra?: React.ReactNode
 }
 
 export function FileCard({
   file, selectable = false, selected = false, onSelectChange,
-  onDelete, deleting = false,
+  onDelete, deleting = false, extra,
 }: Props) {
   const [downloading, setDownloading] = useState(false)
 
@@ -107,6 +109,8 @@ export function FileCard({
           </div>
         )}
 
+        {extra}
+
         <Button
           variant="outline"
           size="sm"
@@ -123,3 +127,69 @@ export function FileCard({
 }
 
 // FileCard component
+
+/** Fetches a private local image through the auth header and renders it at
+ *  its natural size, so posters read as posters rather than a cropped tile. */
+export function InlineImage({ file, className }: { file: StoredFile; className?: string }) {
+  const external = file.storage === 'external' ? file.external_url : null
+  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (external) return
+    let cancelled = false
+    let objectUrl: string | null = null
+    fetchInlineFileBlob(file.id)
+      .then((blob) => {
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(blob)
+        setBlobUrl(objectUrl)
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true)
+      })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [file.id, external])
+
+  const src = external ?? blobUrl
+  if (failed) return null
+  if (!src) {
+    return <div className="my-3 h-40 animate-pulse rounded-md bg-muted" />
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- blob/external URLs cannot use next/image
+    <img
+      src={src}
+      alt={file.title}
+      className={`w-full h-auto rounded-md border ${className}`}
+      loading="lazy"
+    />
+  )
+}
+
+interface FileWithPreviewProps extends Props {
+  /** Show image files in full inside the card (meeting posters). */
+  showImagePreview?: boolean
+}
+
+export function FileWithPreview({
+  showImagePreview = false, extra, ...props
+}: FileWithPreviewProps) {
+  const hasImage = props.file.preview_kind === 'image' &&
+    Boolean(props.file.local_file || props.file.external_url)
+  if (!showImagePreview || !hasImage) return <FileCard {...props} extra={extra} />
+  return (
+    <FileCard
+      {...props}
+      extra={(
+        <>
+          <InlineImage file={props.file} />
+          {extra}
+        </>
+      )}
+    />
+  )
+}

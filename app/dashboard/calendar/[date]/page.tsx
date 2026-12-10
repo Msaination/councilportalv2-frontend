@@ -18,6 +18,7 @@ import {
 } from '@/lib/meetings'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { InlineImage } from '@/components/file-card'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -269,6 +270,18 @@ export default function CalendarDayPage() {
                         )}
                       </div>
                     )}
+
+                    {/* Posters and other image records render in full, so the
+                        day view reads like the notice board it mirrors. */}
+                    {(meeting.attachments ?? [])
+                      .filter((file) => file.preview_kind === 'image')
+                      .map((file) => (
+                        <InlineImage
+                          key={file.id}
+                          file={file}
+                          className="mt-1 max-w-md"
+                        />
+                      ))}
 
                     {(() => {
                       const action = meetingAction(meeting)

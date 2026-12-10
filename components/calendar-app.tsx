@@ -31,6 +31,8 @@ import {
 } from '@/lib/meetings'
 import { useDesktopLayout } from '@/lib/use-desktop-layout'
 
+const UPCOMING_LIMIT = 10
+
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const WEEKDAYS_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -198,7 +200,7 @@ export function CalendarApp() {
   const upcoming = meetings
     .filter((meeting) => new Date(meeting.starts_at).getTime() >= now)
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-    .slice(0, 10)
+    .slice(0, UPCOMING_LIMIT)
 
   const meetingsByDay = new Map<string, Meeting[]>()
   for (const meeting of meetings) {

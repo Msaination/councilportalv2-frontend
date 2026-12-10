@@ -10,11 +10,12 @@ import { useEffect, useState } from 'react'
 import {
   searchFiles, updateMeeting, type Meeting, type StoredFile,
 } from '@/lib/api'
+import { FileWithPreview } from '@/components/file-card'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { FileText, X } from 'lucide-react'
+import { FileText, Trash2, X } from 'lucide-react'
 
 interface AttachFilesCardProps {
   meeting: Meeting
@@ -29,13 +30,12 @@ export default function AttachFilesCard({
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<StoredFile[]>([])
   const [selected, setSelected] = useState<number[]>([...attached])
-  const [searching, setSearching] = useState(false)
+  const [searching, setSearching] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    setSearching(true)
     searchFiles(query)
       .then((files) => {
         if (!cancelled) setResults(files.slice(0, 30))
@@ -53,6 +53,25 @@ export default function AttachFilesCard({
     setSelected((prev) =>
       prev.includes(id) ? prev.filter((kept) => kept !== id) : [...prev, id],
     )
+  }
+
+  const attachedFiles = (meeting.attachments ?? []).filter(
+    (file) => selected.includes(file.id),
+  )
+
+  async function remove(id: number): Promise<void> {
+    const next = selected.filter((kept) => kept !== id)
+    setSaving(true)
+    setError(null)
+    try {
+      const updated = await updateMeeting(meeting.id, { file_ids: next })
+      setSelected(next)
+      onSaved(updated)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function save(): Promise<void> {
@@ -83,9 +102,37 @@ export default function AttachFilesCard({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {attachedFiles.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              Currently attached ({attachedFiles.length}) — images show a
+              preview so a wrong attachment is easy to spot.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {attachedFiles.map((file) => (
+                <FileWithPreview
+                  key={file.id}
+                  file={file}
+                  showImagePreview
+                  extra={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full mb-2 text-destructive hover:text-destructive"
+                      disabled={saving}
+                      onClick={() => remove(file.id)}
+                    >
+                      <Trash2 size={14} /> Remove from meeting
+                    </Button>
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        )}
         {selected.length > 0 && (
           <p className="text-sm text-muted-foreground">
-            {selected.length} file{selected.length === 1 ? '' : 's'} attached
+            {selected.length} file{selected.length === 1 ? '' : 's'} selected
           </p>
         )}
         {searching && (

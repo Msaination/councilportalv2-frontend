@@ -621,6 +621,26 @@ export async function updateCategoryPresentation(
 }
 
 /** Download a local file's bytes with JWT auth (endpoint streams, not JSON). */
+/** Local image served inline (no download log); used for in-card previews. */
+export async function fetchInlineFileBlob(id: number): Promise<Blob> {
+  let token = getAccessToken()
+  if (!token) throw new Error('Not authenticated')
+  let resp = await fetch(`${getApiBaseUrl()}/api/files/${id}/inline/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (resp.status === 401) {
+    const refreshed = await refreshAccessToken()
+    if (refreshed) {
+      token = refreshed
+      resp = await fetch(`${getApiBaseUrl()}/api/files/${id}/inline/`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    }
+  }
+  if (!resp.ok) throw new Error(`API: ${resp.status}`)
+  return resp.blob()
+}
+
 export async function downloadFileBlob(id: number): Promise<Blob> {
   const request = (token: string) => fetch(
     `${getApiBaseUrl()}/api/files/${id}/download/`,
@@ -1099,7 +1119,8 @@ export interface Meeting {
   /** True when the caller may open the meeting's collection. */
   can_open_folder: boolean
   /** Every document attached to the meeting that the caller may open. */
-  attachments: { id: number; title: string }[]
+  /** Full file payloads, same shape as the Resources folder listing. */
+  attachments: StoredFile[]
   /** First attachment — kept so existing links keep working now that a
    *  meeting can hold several documents. */
   file: number | null
