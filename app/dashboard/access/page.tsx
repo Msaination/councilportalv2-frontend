@@ -9,7 +9,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   createUser,
-  DEFAULT_NEW_USER_PASSWORD,
   fetchUserAccess,
   updateUserAccess,
   type Capabilities,
@@ -300,11 +299,14 @@ export default function AccessPage() {
           ? { cell_number: newCellNumber.trim() }
           : {}),
       })
+      const { default_password: defaultPassword, ...createdUser } = created
       setUsers((prev) =>
-        [...prev, created].sort((a, b) => a.username.localeCompare(b.username)),
+        [...prev, createdUser].sort((a, b) =>
+          a.username.localeCompare(b.username),
+        ),
       )
       setCreatedNote(
-        `User ${created.username} created. Default password: ${DEFAULT_NEW_USER_PASSWORD}`,
+        `User ${createdUser.username} created. Default password: ${defaultPassword}`,
       )
       setNewUsername('')
       setNewEmail('')
@@ -659,9 +661,8 @@ export default function AccessPage() {
               </Button>
             </form>
             <p className="text-xs text-muted-foreground mt-3">
-              New users receive the default password{' '}
-              <code className="font-mono">{DEFAULT_NEW_USER_PASSWORD}</code> and
-              must change it on first login.
+              The default password is shown after creation. New users must
+              change it on first login.
             </p>
           </CardContent>
         </Card>

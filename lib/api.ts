@@ -999,11 +999,6 @@ export interface UserAccess {
   capabilities: Capabilities
 }
 
-// Bootstrap credential handed to admin-created users; they are forced to change
-// it on first login. Mirrors DEFAULT_NEW_USER_PASSWORD in python/council_portal/
-// settings.py — the backend is authoritative, so keep these two in sync.
-export const DEFAULT_NEW_USER_PASSWORD = '@elm2026'
-
 export interface CreateUserPayload {
   username: string
   email?: string
@@ -1013,8 +1008,14 @@ export interface CreateUserPayload {
   last_name?: string
 }
 
-export async function createUser(data: CreateUserPayload): Promise<UserAccess> {
-  return apiFetch<UserAccess>('/api/access/users/', {
+export interface CreatedUserAccess extends UserAccess {
+  default_password: string
+}
+
+export async function createUser(
+  data: CreateUserPayload,
+): Promise<CreatedUserAccess> {
+  return apiFetch<CreatedUserAccess>('/api/access/users/', {
     method: 'POST',
     body: JSON.stringify(data),
   })
