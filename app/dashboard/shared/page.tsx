@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Copy, FileText, Link2, Trash2 } from 'lucide-react'
 import { formatFileSize } from '@/lib/file-types'
+import { formatDate } from '@/lib/utils'
 
 export default function SharedLinksPage() {
   const [links, setLinks] = useState<SharedLink[]>([])
@@ -120,9 +121,9 @@ export default function SharedLinksPage() {
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
                       {formatFileSize(link.file.filesize)} • created{' '}
-                      {new Date(link.created_at).toLocaleDateString()} •{' '}
+                      {formatDate(link.created_at)} •{' '}
                       {link.expires_at
-                        ? `expires ${new Date(link.expires_at).toLocaleDateString()}`
+                        ? `expires ${formatDate(link.expires_at)}`
                         : 'never expires'}
                     </p>
                   </div>

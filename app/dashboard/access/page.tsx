@@ -23,8 +23,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronDown,
   ChevronRight,
+  ChevronsUpDown,
   PencilLine,
   Search,
   ShieldCheck,
@@ -62,12 +65,29 @@ const SUPERUSER_EDITABLE_CAPABILITIES = new Set<CapabilityField>([
 ])
 const SEARCH_DEBOUNCE_MS = 300
 
-type SortKey = 'username' | 'ward'
+type SortDirection = 'asc' | 'desc'
 
-const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: 'username', label: 'Username' },
-  { key: 'ward', label: 'Ward' },
-]
+interface SortState {
+  key: 'username' | 'ward'
+  direction: SortDirection
+}
+
+/** Clicking a column cycles: sort ascending → sort descending → no sort
+ *  (the server's username order). */
+function nextSortFor(sort: SortState | null, header: 'username' | 'ward'): SortState | null {
+  if (!sort || sort.key !== header) {
+    return { key: header, direction: 'asc' }
+  }
+  return sort.direction === 'asc' ? { key: header, direction: 'desc' } : null
+}
+
+function sortAriaLabel(sort: SortState | null, header: 'username' | 'ward'): string {
+  const name = header === 'ward' ? 'ward' : 'username'
+  if (!sort || sort.key !== header) return `Sort by ${name}`
+  return sort.direction === 'asc'
+    ? `Sort by ${name}, ascending`
+    : `Sort by ${name}, descending`
+}
 
 function employeeSummary(row: UserAccess): string {
   const employee = row.employee_number || 'No employee number'
@@ -89,21 +109,30 @@ function wardSummary(row: UserAccess): string {
   return row.ward == null ? 'No ward assigned' : `Ward ${row.ward}`
 }
 
-/** Unassigned wards sort last so the list reads 1, 2, 3, … then blanks. */
+/** Unassigned wards sort last in both directions so the list reads
+ *  1, 2, 3, … then blanks (or … 3, 2, 1 then blanks descending). */
 function compareByWard(a: UserAccess, b: UserAccess): number {
-  if (a.ward !== b.ward) {
-    if (a.ward == null) return 1
-    if (b.ward == null) return -1
-    return a.ward - b.ward
+  if (a.ward == null || b.ward == null) {
+    if (a.ward == null && b.ward == null) return a.username.localeCompare(b.username)
+    return a.ward == null ? 1 : -1
   }
-  return a.username.localeCompare(b.username)
+  const byWard = a.ward - b.ward
+  return byWard !== 0 ? byWard : a.username.localeCompare(b.username)
 }
 
-function sortUsers(users: UserAccess[], key: SortKey): UserAccess[] {
+function sortUsers(users: UserAccess[], sort: SortState | null): UserAccess[] {
+  if (!sort) return users
   const sorted = [...users]
-  sorted.sort(key === 'ward'
-    ? compareByWard
-    : (a, b) => a.username.localeCompare(b.username))
+  const direction = sort.direction === 'asc' ? 1 : -1
+  if (sort.key === 'ward') {
+    // Keep blanks last: reverse only the assigned-ward comparison.
+    sorted.sort((a, b) => {
+      if (a.ward == null || b.ward == null) return compareByWard(a, b)
+      return direction * compareByWard(a, b)
+    })
+    return sorted
+  }
+  sorted.sort((a, b) => direction * a.username.localeCompare(b.username))
   return sorted
 }
 
@@ -124,7 +153,7 @@ export default function AccessPage() {
   const [createdNote, setCreatedNote] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
-  const [sortKey, setSortKey] = useState<SortKey>('username')
+  const [sort, setSort] = useState<SortState | null>(null)
   const [usersOpen, setUsersOpen] = useState(false)
   const router = useRouter()
   const { user } = useAuth()
@@ -132,7 +161,13 @@ export default function AccessPage() {
   const canManage = user?.capabilities.manage_access ?? false
   const canEditEmployee = user?.capabilities.edit_employee_numbers ?? false
   const canEditWard = canManage || canEditEmployee
-  const sortedUsers = useMemo(() => sortUsers(users, sortKey), [users, sortKey])
+  const sortedUsers = useMemo(() => sortUsers(users, sort), [users, sort])
+  const toggleSort = (header: 'username' | 'ward') =>
+    setSort((prev) => nextSortFor(prev, header))
+  const sortIcon = (header: 'username' | 'ward') => {
+    if (sort?.key !== header) return <ChevronsUpDown size={12} />
+    return sort.direction === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -376,24 +411,30 @@ export default function AccessPage() {
               </Button>
             )}
           </div>
-          <div className="flex items-center gap-2 pt-2 text-sm">
-            <span className="text-muted-foreground">Sort by</span>
-            {SORT_OPTIONS.map(({ key, label }) => (
-              <Button
-                key={key}
-                variant={sortKey === key ? 'default' : 'outline'}
-                size="sm"
-                aria-pressed={sortKey === key}
-                onClick={() => setSortKey(key)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
           <div className="flex items-center gap-3 pb-2 text-xs font-medium text-muted-foreground border-b">
-            <span className="flex-1 pl-7">User</span>
+            <span className="flex-1 pl-7">
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 hover:text-foreground"
+                aria-label={sortAriaLabel(sort, 'username')}
+                title={sortAriaLabel(sort, 'username')}
+                onClick={() => toggleSort('username')}
+              >
+                User {sortIcon('username')}
+              </button>
+            </span>
             <span className="min-w-36">Representation</span>
-            <span className="min-w-28">Ward</span>
+            <span className="min-w-28">
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 hover:text-foreground"
+                aria-label={sortAriaLabel(sort, 'ward')}
+                title={sortAriaLabel(sort, 'ward')}
+                onClick={() => toggleSort('ward')}
+              >
+                Ward {sortIcon('ward')}
+              </button>
+            </span>
             <span className="min-w-44">Password</span>
           </div>
           <ul>

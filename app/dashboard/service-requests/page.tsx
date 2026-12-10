@@ -26,6 +26,7 @@ import {
   Clock,
   CheckCircle2,
 } from 'lucide-react'
+import { formatDate, formatDateTime } from '@/lib/utils'
 
 const DIRECTORATES: Record<string, string[]> = {
   'Technical Services': [
@@ -308,7 +309,7 @@ export default function ServiceRequestsPage() {
                 <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1"><Building className="size-3" />{thread.request.directorate} / {thread.request.department}</span>
                   <span className="flex items-center gap-1"><MapPin className="size-3" />{thread.request.service_address}</span>
-                  {thread.request.required_service_date && <span className="flex items-center gap-1"><CalendarDays className="size-3" />Required {new Date(`${thread.request.required_service_date}T00:00:00`).toLocaleDateString()}</span>}
+                  {thread.request.required_service_date && <span className="flex items-center gap-1"><CalendarDays className="size-3" />Required {formatDate(`${thread.request.required_service_date}T00:00:00`)}</span>}
                 </div>
               </CardContent>
             </Card>
@@ -324,7 +325,7 @@ export default function ServiceRequestsPage() {
                         <div>
                           <p className="text-sm font-medium">{STATUS_LABELS[item.to_status] ?? item.to_status}</p>
                           {item.note && <p className="text-xs text-muted-foreground">{item.note}</p>}
-                          <p className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()} {item.changed_by_name ? `- ${item.changed_by_name}` : ''}</p>
+                          <p className="text-xs text-muted-foreground">{formatDateTime(item.created_at)} {item.changed_by_name ? `- ${item.changed_by_name}` : ''}</p>
                         </div>
                       </div>
                     ))}
@@ -350,7 +351,7 @@ export default function ServiceRequestsPage() {
                     <div key={item.id} className={`flex ${item.sender_type === 'councillor' ? 'justify-end' : 'justify-start'}`}>
                       <div className={`max-w-[85%] rounded-md px-3 py-2 ${item.sender_type === 'councillor' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
                         <p className="text-sm">{item.message}</p>
-                        <p className="mt-1 text-xs opacity-80">{item.sender_name} - {new Date(item.created_at).toLocaleString()}</p>
+                        <p className="mt-1 text-xs opacity-80">{item.sender_name} - {formatDateTime(item.created_at)}</p>
                       </div>
                     </div>
                   ))}

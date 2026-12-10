@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeft, Download, FileText, Calendar } from 'lucide-react'
 import Link from 'next/link'
 import { formatFileSize } from '@/lib/file-types'
+import { formatDate } from '@/lib/utils'
 
 // Disable prerendering — useParams() requires runtime context
 export const dynamic = 'force-dynamic'
@@ -110,7 +111,7 @@ export default function FileDetailPage() {
             </span>
             <span className="flex items-center gap-1">
               <Calendar size={14} />
-              {new Date(file.created).toLocaleDateString()}
+              {formatDate(file.created)}
             </span>
             <span>{file.mime_type}</span>
           </div>

@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Download, FileText, Lock } from 'lucide-react'
 import { formatFileSize } from '@/lib/file-types'
 import Image from 'next/image'
+import { formatDateTime } from '@/lib/utils'
 
 function SharedPreview({
   link,
@@ -195,7 +196,7 @@ export default function SharedFilePage() {
           <p className="text-sm text-muted-foreground mt-1">
             {formatFileSize(link.file.filesize)}
             {link.expires_at
-              ? ` • link expires ${new Date(link.expires_at).toLocaleString()}`
+              ? ` • link expires ${formatDateTime(link.expires_at)}`
               : ''}
           </p>
         </div>

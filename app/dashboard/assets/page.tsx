@@ -31,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
+import { formatDateTime } from '@/lib/utils'
 
 type ViewMode = 'grid' | 'table'
 type SortKey = 'title' | 'created' | 'download_count'
@@ -414,7 +415,7 @@ export default function FilesPage() {
                       {file.filesize ? `${Math.round(file.filesize / 1024)} KB` : '—'}
                     </td>
                     <td className="px-4 py-3 text-sm text-muted-foreground">
-                      {new Date(file.modified).toLocaleString()}
+                      {formatDateTime(file.modified)}
                     </td>
                     <td className="px-4 py-3 text-right text-sm">
                       {file.download_count}

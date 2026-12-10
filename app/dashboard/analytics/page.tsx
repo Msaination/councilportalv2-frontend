@@ -7,7 +7,7 @@
 
 'use client'
 
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   fetchStatsSummary, fetchDownloadLogs, fetchUploadLogs, fetchUserActivity,
   type ActivityEvent, type StatsSummary, type DownloadLog, type UploadLog,
@@ -18,9 +18,30 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
-  BarChart3, ChevronDown, ChevronRight, Download, Upload, AlertTriangle,
-  Search, X,
+  ArrowDown, ArrowUp, BarChart3, ChevronDown, ChevronRight, ChevronsUpDown,
+  Download, Upload, AlertTriangle, Search, X,
 } from 'lucide-react'
+import { formatDateTime } from '@/lib/utils'
+
+type SortColumn = 'user' | 'lastLogin'
+type SortDirection = 'asc' | 'desc'
+
+interface HistorySort {
+  column: SortColumn
+  direction: SortDirection
+}
+
+/** Clicking a header cycles: ascending → descending → unsorted. */
+function nextHistorySort(sort: HistorySort | null, column: SortColumn): HistorySort | null {
+  if (!sort || sort.column !== column) return { column, direction: 'asc' }
+  return sort.direction === 'asc' ? { column, direction: 'desc' } : null
+}
+
+function historySortLabel(sort: HistorySort | null, column: SortColumn): string {
+  const name = column === 'user' ? 'username' : 'last login'
+  if (!sort || sort.column !== column) return `Sort by ${name}`
+  return `Sort by ${name}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`
+}
 
 const REPRESENTATION_LABELS: Record<UserActivity['representation'], string> = {
   ward: 'Ward councillor',
@@ -198,7 +219,7 @@ export default function AnalyticsPage() {
 }
 
 function formatTimestamp(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : '—'
+  return value ? formatDateTime(value) : '—'
 }
 
 function EventLabel({ event }: { event: ActivityEvent }) {
@@ -251,6 +272,7 @@ function UserHistory() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [sort, setSort] = useState<HistorySort | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -271,9 +293,31 @@ function UserHistory() {
   }, [selectedId])
 
   const query = search.trim().toLowerCase()
-  const visibleUsers = query
-    ? users.filter((u) => u.username.toLowerCase().includes(query))
-    : users
+  const visibleUsers = useMemo(() => {
+    const filtered = query
+      ? users.filter((u) => u.username.toLowerCase().includes(query))
+      : users
+    if (!sort) return filtered
+    const direction = sort.direction === 'asc' ? 1 : -1
+    return [...filtered].sort((a, b) => {
+      if (sort.column === 'user') {
+        return direction * a.username.localeCompare(b.username)
+      }
+      // Never-logged-in users always sort last, regardless of direction.
+      if (!a.last_login || !b.last_login) {
+        return a.last_login ? -1 : b.last_login ? 1 : 0
+      }
+      return direction *
+        (new Date(a.last_login).getTime() - new Date(b.last_login).getTime())
+    })
+  }, [users, query, sort])
+
+  const toggleSort = (column: SortColumn) =>
+    setSort((prev) => nextHistorySort(prev, column))
+  const sortIcon = (column: SortColumn) => {
+    if (sort?.column !== column) return <ChevronsUpDown size={12} />
+    return sort.direction === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />
+  }
 
   return (
     <CollapsibleCard
@@ -318,10 +362,30 @@ function UserHistory() {
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="py-2 font-medium" />
-                  <th className="py-2 font-medium">User</th>
+                  <th className="py-2 font-medium">
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 hover:text-foreground"
+                      aria-label={historySortLabel(sort, 'user')}
+                      title={historySortLabel(sort, 'user')}
+                      onClick={() => toggleSort('user')}
+                    >
+                      User {sortIcon('user')}
+                    </button>
+                  </th>
                   <th className="py-2 font-medium">Representation</th>
                   <th className="py-2 font-medium">Ward</th>
-                  <th className="py-2 font-medium">Last login</th>
+                  <th className="py-2 font-medium">
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 hover:text-foreground"
+                      aria-label={historySortLabel(sort, 'lastLogin')}
+                      title={historySortLabel(sort, 'lastLogin')}
+                      onClick={() => toggleSort('lastLogin')}
+                    >
+                      Last login {sortIcon('lastLogin')}
+                    </button>
+                  </th>
                   <th className="py-2 font-medium text-right">Downloads</th>
                   <th className="py-2 font-medium text-right">Uploads</th>
                 </tr>
@@ -455,7 +519,7 @@ function ActivityTableBody({ empty, rows }: { empty: string; rows: ActivityRow[]
               <td className="py-2 pr-4 truncate max-w-xs">{row.name}</td>
               <td className="py-2 pr-4">{row.who}</td>
               <td className="py-2 text-muted-foreground">
-                {new Date(row.when).toLocaleString()}
+                {formatDateTime(row.when)}
               </td>
             </tr>
           ))}

@@ -4,14 +4,7 @@
 
 import type { Comment } from '@/lib/api'
 import { User as UserIcon } from 'lucide-react'
-
-function formatDate(timestamp: string): string {
-  const date = new Date(timestamp)
-  return date.toLocaleDateString('en-ZA', {
-    year: 'numeric', month: 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  })
-}
+import { formatDateTime } from '@/lib/utils'
 
 interface Props {
   comments: Comment[]
@@ -34,7 +27,7 @@ export function CommentList({ comments }: Props) {
             <UserIcon size={16} className="text-muted-foreground" />
             <span className="font-medium text-sm">{c.user.username}</span>
             <span className="text-xs text-muted-foreground">
-              {formatDate(c.created)}
+              {formatDateTime(c.created)}
             </span>
           </div>
           <p className="text-sm whitespace-pre-wrap">{c.text}</p>

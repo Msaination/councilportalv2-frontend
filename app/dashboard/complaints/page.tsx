@@ -44,6 +44,7 @@ import {
   BarChart3,
   X,
 } from 'lucide-react'
+import { formatDateTime } from '@/lib/utils'
 
 /** A complaint may be escalated only once it has been open this long.
  *  Mirrors ESCALATION_WINDOW_HOURS in python/complaints/client.py — the
@@ -867,7 +868,7 @@ function ComplaintReplies({
               >
                 <p className="text-sm">{reply.body}</p>
                 <p className="text-xs text-green-900 mt-1">
-                  {new Date(reply.created_at).toLocaleString()}
+                  {formatDateTime(reply.created_at)}
                   {' '} - <span className="text-green-800">{reply.author_name}</span>
                 </p>
               </div>
@@ -968,14 +969,7 @@ function ComplaintCard({
               <span className="flex items-center gap-1">
                 <Clock size={12} />
                 Reported{' '}
-                {new Date(c.date_reported).toLocaleString('default', {
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: 'numeric',
-                  hour12: true,
-                })}
+                {formatDateTime(c.date_reported)}
               </span>
             )}
             {c.priority && (

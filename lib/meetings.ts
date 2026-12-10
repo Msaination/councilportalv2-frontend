@@ -63,8 +63,11 @@ export function formatMeetingTime(iso: string): string {
 }
 
 export function formatMeetingDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  // Weekday + day/month/year, e.g. "Tuesday, 09/12/2026".
+  return new Date(iso).toLocaleDateString('en-GB', {
+    weekday: 'long', timeZone: MEETING_TIME_ZONE,
+  }) + ', ' + new Date(iso).toLocaleDateString('en-GB', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
     timeZone: MEETING_TIME_ZONE,
   })
 }

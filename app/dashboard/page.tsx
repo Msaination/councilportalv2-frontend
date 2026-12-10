@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import Link from 'next/link'
 
 /** Human-readable storage size for the Document Management header. */
@@ -330,9 +330,9 @@ export default function DashboardPage() {
               value={health.health.never_downloaded}
               hint={
                 health.download_history_since
-                  ? `Downloads recorded since ${new Date(
+                  ? `Downloads recorded since ${formatDate(
                       health.download_history_since,
-                    ).toLocaleDateString()}`
+                    )}`
                   : 'Download logging starts with the first download'
               }
               tone="slate"
@@ -395,7 +395,7 @@ export default function DashboardPage() {
                         <span className="truncate">{upload.file_title || '—'}</span>
                         <span className="shrink-0 text-muted-foreground">
                           {upload.username || 'system'} ·{' '}
-                          {new Date(upload.uploaded_at).toLocaleDateString()}
+                          {formatDate(upload.uploaded_at)}
                         </span>
                       </li>
                     ))}

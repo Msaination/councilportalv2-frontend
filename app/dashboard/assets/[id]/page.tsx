@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { formatFileSize } from '@/lib/file-types'
+import { formatDate, formatDateTime } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -200,7 +201,7 @@ export default function FileDetailPage() {
               <span>•</span>
               <span className="flex items-center gap-1">
                 <Calendar size={12} />
-                {new Date(file.created).toLocaleDateString()}
+                {formatDate(file.created)}
               </span>
             </div>
           </div>
@@ -286,7 +287,7 @@ export default function FileDetailPage() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {share.expires_at
-                      ? `Expires ${new Date(share.expires_at).toLocaleString()}`
+                      ? `Expires ${formatDateTime(share.expires_at)}`
                       : 'Never expires'}
                   </p>
                   <Button
