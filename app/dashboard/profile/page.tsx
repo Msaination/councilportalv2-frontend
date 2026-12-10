@@ -17,10 +17,20 @@ import { useAuth } from '@/components/auth-provider'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput, PasswordStrength } from '@/components/ui/password-input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { KeyRound, Save, User } from 'lucide-react'
 
 const MAX_BIO_LENGTH = 500
+
+/** Red asterisk marking a field the form will not submit without. */
+function RequiredMark() {
+  return (
+    <span className="text-destructive" aria-hidden="true">
+      *
+    </span>
+  )
+}
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -46,6 +56,9 @@ export default function ProfilePage() {
   const { reload } = useAuth()
   const searchParams = useSearchParams()
   const forceChange = searchParams.get('force') === '1'
+  // Onboarding users skip the current-password prompt; the backend enforces
+  // the same rule from profile.must_change_password.
+  const onboarding = forceChange || (profile?.must_change_password ?? false)
 
   useEffect(() => {
     let cancelled = false
@@ -115,7 +128,10 @@ export default function ProfilePage() {
     }
     setChangingPassword(true)
     try {
-      await changePassword(currentPassword, newPassword)
+      await changePassword(
+        newPassword,
+        onboarding ? undefined : currentPassword,
+      )
       setPwSuccess('Password updated.')
       setCurrentPassword('')
       setNewPassword('')
@@ -166,6 +182,70 @@ export default function ProfilePage() {
         </div>
       )}
 
+      {onboarding ? (
+        <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <KeyRound size={18} /> Change password
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handlePasswordChange} className="space-y-4">
+            {pwError && (
+              <div className="p-3 bg-destructive/10 text-destructive text-sm rounded">
+                {pwError}
+              </div>
+            )}
+            {pwSuccess && (
+              <div className="p-3 bg-green-600/10 text-green-700 text-sm rounded">
+                {pwSuccess}
+              </div>
+            )}
+
+            {!onboarding && (
+              <PasswordInput
+                label="Current password"
+                value={currentPassword}
+                onChange={setCurrentPassword}
+                autoComplete="current-password"
+                required
+                disabled={changingPassword}
+              />
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <PasswordInput
+                label="New password"
+                value={newPassword}
+                onChange={setNewPassword}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                disabled={changingPassword}
+              />
+              <PasswordInput
+                label="Confirm new password"
+                value={confirmPassword}
+                onChange={setConfirmPassword}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                disabled={changingPassword}
+              />
+            </div>
+            {(onboarding || newPassword) && <PasswordStrength value={newPassword} />}
+            {confirmPassword && newPassword !== confirmPassword && (
+              <p className="text-xs text-destructive">Passwords do not match.</p>
+            )}
+
+            <Button type="submit" disabled={changingPassword}>
+              <KeyRound size={16} />
+              {changingPassword ? 'Updating...' : 'Update password'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -203,7 +283,7 @@ export default function ProfilePage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="profile-username" className="text-sm font-medium block mb-1">
-                  Username
+                  Username <RequiredMark />
                 </label>
                 <Input
                   id="profile-username"
@@ -217,7 +297,126 @@ export default function ProfilePage() {
               </div>
               <div>
                 <label htmlFor="profile-email" className="text-sm font-medium block mb-1">
-                  Email
+                  Email <RequiredMark />
+                </label>
+                <Input
+                  id="profile-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  disabled={saving}
+                />
+              </div>
+              <div>
+                <label htmlFor="profile-employee" className="text-sm font-medium block mb-1">
+                  Employee number
+                </label>
+                <Input
+                  id="profile-employee"
+                  value={profile?.employee_number || 'Not assigned'}
+                  readOnly
+                  disabled
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Managed by the administrator.
+                </p>
+              </div>
+              <div>
+                <label htmlFor="profile-cell" className="text-sm font-medium block mb-1">
+                  Cell number
+                </label>
+                <Input
+                  id="profile-cell"
+                  value={cellNumber}
+                  onChange={(e) => setCellNumber(e.target.value)}
+                  placeholder="0821234567"
+                  pattern="0[0-9]{9}"
+                  maxLength={10}
+                  inputMode="numeric"
+                  title="10 digits starting with 0"
+                  disabled={saving}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="profile-bio" className="text-sm font-medium block mb-1">
+                  Short biography ({bio.length}/{MAX_BIO_LENGTH})
+                </label>
+                <textarea
+                  id="profile-bio"
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  maxLength={MAX_BIO_LENGTH}
+                  rows={4}
+                  disabled={saving}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+            </div>
+
+            <Button type="submit" disabled={saving}>
+              <Save size={16} />
+              {saving ? 'Saving...' : 'Save profile'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+        </>
+      ) : (
+        <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <User size={18} /> Profile details
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSave} className="space-y-4">
+            <div className="flex items-center gap-4">
+              <Avatar className="h-20 w-20">
+                {avatarPreview && (
+                  <AvatarImage src={avatarPreview} alt={username || 'Avatar'} />
+                )}
+                <AvatarFallback className="text-2xl">
+                  {(username?.charAt(0) || 'U').toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <label className="text-sm font-medium block mb-1">
+                  Avatar
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarChange}
+                  disabled={saving}
+                  className="text-sm"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  PNG, JPG, GIF or WebP, up to 2 MB.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="profile-username" className="text-sm font-medium block mb-1">
+                  Username <RequiredMark />
+                </label>
+                <Input
+                  id="profile-username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  minLength={3}
+                  maxLength={150}
+                  disabled={saving}
+                />
+              </div>
+              <div>
+                <label htmlFor="profile-email" className="text-sm font-medium block mb-1">
+                  Email <RequiredMark />
                 </label>
                 <Input
                   id="profile-email"
@@ -301,49 +500,40 @@ export default function ProfilePage() {
               </div>
             )}
 
-            <div>
-              <label htmlFor="current-password" className="text-sm font-medium block mb-1">
-                Current password
-              </label>
-              <Input
-                id="current-password"
-                type="password"
+            {!onboarding && (
+              <PasswordInput
+                label="Current password"
                 value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
+                onChange={setCurrentPassword}
+                autoComplete="current-password"
                 required
                 disabled={changingPassword}
               />
-            </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="new-password" className="text-sm font-medium block mb-1">
-                  New password
-                </label>
-                <Input
-                  id="new-password"
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  minLength={8}
-                  disabled={changingPassword}
-                />
-              </div>
-              <div>
-                <label htmlFor="confirm-password" className="text-sm font-medium block mb-1">
-                  Confirm new password
-                </label>
-                <Input
-                  id="confirm-password"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  minLength={8}
-                  disabled={changingPassword}
-                />
-              </div>
+              <PasswordInput
+                label="New password"
+                value={newPassword}
+                onChange={setNewPassword}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                disabled={changingPassword}
+              />
+              <PasswordInput
+                label="Confirm new password"
+                value={confirmPassword}
+                onChange={setConfirmPassword}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                disabled={changingPassword}
+              />
             </div>
+            {(onboarding || newPassword) && <PasswordStrength value={newPassword} />}
+            {confirmPassword && newPassword !== confirmPassword && (
+              <p className="text-xs text-destructive">Passwords do not match.</p>
+            )}
 
             <Button type="submit" disabled={changingPassword}>
               <KeyRound size={16} />
@@ -352,6 +542,9 @@ export default function ProfilePage() {
           </form>
         </CardContent>
       </Card>
+
+        </>
+      )}
 
       <Button
         variant="secondary"

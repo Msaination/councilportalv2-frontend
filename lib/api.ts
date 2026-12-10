@@ -982,7 +982,7 @@ export interface UserAccess {
 // Bootstrap credential handed to admin-created users; they are forced to change
 // it on first login. Mirrors DEFAULT_NEW_USER_PASSWORD in python/council_portal/
 // settings.py — the backend is authoritative, so keep these two in sync.
-export const DEFAULT_NEW_USER_PASSWORD = '#ECOP26-31'
+export const DEFAULT_NEW_USER_PASSWORD = '@elm2026'
 
 export interface CreateUserPayload {
   username: string
@@ -1033,6 +1033,8 @@ export interface Profile {
   cell_number: string
   bio: string
   avatar: string | null
+  /** True while the account is still in onboarding (forced change pending). */
+  must_change_password: boolean
 }
 
 export async function fetchProfile(): Promise<Profile> {
@@ -1056,15 +1058,16 @@ export async function updateProfile(data: ProfileUpdate): Promise<Profile> {
   return apiFetch<Profile>('/api/profile/', { method: 'PATCH', body: form })
 }
 
+/** `currentPassword` is only needed once onboarding is complete. */
 export async function changePassword(
-  currentPassword: string,
   newPassword: string,
+  currentPassword?: string,
 ): Promise<void> {
   await apiFetch('/api/profile/password/', {
     method: 'POST',
     body: JSON.stringify({
-      current_password: currentPassword,
       new_password: newPassword,
+      ...(currentPassword ? { current_password: currentPassword } : {}),
     }),
   })
 }
