@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   ArrowDown,
   ArrowUp,
@@ -98,6 +99,10 @@ const REPRESENTATION_LABELS: Record<Representation, string> = {
   ward: 'Ward councillor',
   pr: 'Proportional rep.',
   '': 'Not a councillor',
+}
+
+function initialOf(username: string): string {
+  return (username.charAt(0) || '?').toUpperCase()
 }
 
 function isWardCouncillor(row: UserAccess): boolean {
@@ -414,7 +419,8 @@ export default function AccessPage() {
             )}
           </div>
           <div className="flex items-center gap-3 pb-2 text-xs font-medium text-muted-foreground border-b">
-            <span className="flex-1 pl-7">
+            <span className="min-w-8 pl-2">Photo</span>
+            <span className="flex-1">
               <button
                 type="button"
                 className="inline-flex items-center gap-1 hover:text-foreground"
@@ -449,6 +455,12 @@ export default function AccessPage() {
                 className={`py-2 px-1 rounded ${index % 2 === 1 ? 'bg-muted/50' : ''}`}
               >
                 <div className="flex items-center gap-3">
+                  <Avatar className="h-8 w-8 shrink-0">
+                    {row.avatar && <AvatarImage src={row.avatar} alt={row.username} />}
+                    <AvatarFallback className="text-xs">
+                      {initialOf(row.username)}
+                    </AvatarFallback>
+                  </Avatar>
                   <button
                     type="button"
                     className="flex flex-1 flex-wrap items-center gap-2 min-w-0 text-left"
