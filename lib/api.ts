@@ -912,6 +912,9 @@ export interface TeamMember {
   ward: number | null
   ward_code: string
   cell_number: string
+  email: string
+  /** Absolute URL of the councillor's photo, or null when none is set. */
+  avatar: string | null
   role: TeamRole
   joined_at: string
 }
@@ -994,6 +997,8 @@ export interface UserAccess {
   cell_number: string | null
   ward: number | null
   representation: Representation
+  /** Absolute URL of the user's photo, or null when none is set. */
+  avatar: string | null
   must_change_password: boolean
   is_superuser: boolean
   capabilities: Capabilities

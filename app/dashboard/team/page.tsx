@@ -5,7 +5,7 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   checkJwtAuth,
@@ -22,7 +22,70 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Check, Plus, UserPlus, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronsUpDown, Mail, Plus, UserPlus, Users, X } from 'lucide-react'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import type { TeamMember } from '@/lib/api'
+
+type MemberSortColumn = 'surname' | 'ward'
+
+interface MemberSort {
+  column: MemberSortColumn
+  direction: 'asc' | 'desc'
+}
+
+function nextMemberSort(
+  sort: MemberSort | null, column: MemberSortColumn,
+): MemberSort | null {
+  if (!sort || sort.column !== column) return { column, direction: 'asc' }
+  return sort.direction === 'asc' ? { column, direction: 'desc' } : null
+}
+
+function sortAriaLabel(sort: MemberSort | null, column: MemberSortColumn): string {
+  const name = column === 'surname' ? 'surname' : 'ward'
+  if (!sort || sort.column !== column) return `Sort by ${name}`
+  return `Sort by ${name}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`
+}
+
+/** Councillors without a ward stay last in either direction. */
+function sortMembers(members: TeamMember[], sort: MemberSort | null): TeamMember[] {
+  if (!sort) return members
+  const direction = sort.direction === 'asc' ? 1 : -1
+  return [...members].sort((a, b) => {
+    if (sort.column === 'ward') {
+      if (a.ward == null || b.ward == null) {
+        if (a.ward == null && b.ward == null) return a.display_name.localeCompare(b.display_name)
+        return a.ward == null ? 1 : -1
+      }
+      return direction * (a.ward - b.ward)
+    }
+    return direction * a.display_name.localeCompare(b.display_name)
+  })
+}
+
+function SortHeader({
+  label, column, sort, onToggle,
+}: {
+  label: string
+  column: MemberSortColumn
+  sort: MemberSort | null
+  onToggle: (next: MemberSort | null) => void
+}) {
+  const active = sort?.column === column
+  return (
+    <button
+      type="button"
+      className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-foreground"
+      aria-label={sortAriaLabel(sort, column)}
+      title={sortAriaLabel(sort, column)}
+      onClick={() => onToggle(nextMemberSort(sort, column))}
+    >
+      {label}
+      {!active && <ChevronsUpDown size={12} />}
+      {active && sort?.direction === 'asc' && <ArrowUp size={12} />}
+      {active && sort?.direction === 'desc' && <ArrowDown size={12} />}
+    </button>
+  )
+}
 
 export default function TeamPage() {
   const [teams, setTeams] = useState<Team[]>([])
@@ -34,6 +97,9 @@ export default function TeamPage() {
   const [newTeamName, setNewTeamName] = useState('')
   const [newTeamParent, setNewTeamParent] = useState<string>('')
   const [newMember, setNewMember] = useState('')
+  // Member whose photo is shown enlarged; null closes the lightbox.
+  const [photoMember, setPhotoMember] = useState<TeamMember | null>(null)
+  const [memberSort, setMemberSort] = useState<MemberSort | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -113,6 +179,11 @@ export default function TeamPage() {
       await reloadTeam(selectedTeam.slug)
       setNewMember('')
     })
+
+  const sortedMembers = useMemo(
+    () => sortMembers(selectedTeam?.members ?? [], memberSort),
+    [selectedTeam, memberSort],
+  )
 
   const handleRemoveMember = (userId: number) =>
     runAction(async () => {
@@ -252,11 +323,27 @@ export default function TeamPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Surname, initials</th>
+                    <th className="py-2 pr-3 font-medium">Photo</th>
+                    <th className="py-2 pr-3 font-medium">
+                      <SortHeader
+                        label="Surname, initials"
+                        column="surname"
+                        sort={memberSort}
+                        onToggle={setMemberSort}
+                      />
+                    </th>
                     <th className="py-2 pr-3 font-medium">Party</th>
                     <th className="py-2 pr-3 font-medium">Capacity</th>
-                    <th className="py-2 pr-3 font-medium">Ward</th>
+                    <th className="py-2 pr-3 font-medium">
+                      <SortHeader
+                        label="Ward"
+                        column="ward"
+                        sort={memberSort}
+                        onToggle={setMemberSort}
+                      />
+                    </th>
                     <th className="py-2 pr-3 font-medium">Cell number</th>
+                    <th className="py-2 pr-3 font-medium">Email</th>
                     <th className="py-2 pr-3 font-medium">Role</th>
                     {canManage && (
                       <th className="py-2 text-right font-medium">Actions</th>
@@ -264,8 +351,31 @@ export default function TeamPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {selectedTeam.members.map((member) => (
+                  {sortedMembers.map((member) => (
                     <tr key={member.user_id} className="border-b last:border-0">
+                      <td className="py-2 pr-3">
+                        <button
+                          type="button"
+                          className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          onClick={() => setPhotoMember(member)}
+                          disabled={!member.avatar}
+                          aria-label={
+                            member.avatar
+                              ? `Show ${member.display_name}'s photo`
+                              : `${member.display_name} has no photo`
+                          }
+                          title={member.avatar ? 'Click to enlarge' : 'No photo'}
+                        >
+                          <Avatar className="h-9 w-9">
+                            {member.avatar && (
+                              <AvatarImage src={member.avatar} alt={member.display_name} />
+                            )}
+                            <AvatarFallback className="text-xs">
+                              {member.initials || '?'}
+                            </AvatarFallback>
+                          </Avatar>
+                        </button>
+                      </td>
                       <td className="py-2 pr-3 font-medium">
                         {member.display_name}
                       </td>
@@ -293,6 +403,18 @@ export default function TeamPage() {
                       </td>
                       <td className="py-2 pr-3 tabular-nums">
                         {member.cell_number || (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="py-2 pr-3">
+                        {member.email ? (
+                          <a
+                            href={`mailto:${member.email}`}
+                            className="inline-flex items-center gap-1 text-primary hover:underline"
+                          >
+                            <Mail size={12} /> {member.email}
+                          </a>
+                        ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
@@ -334,6 +456,26 @@ export default function TeamPage() {
             )}
           </CardContent>
         </Card>
+      )}
+
+      {photoMember?.avatar && (
+        <button
+          type="button"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/80 p-6 cursor-zoom-out"
+          onClick={() => setPhotoMember(null)}
+          aria-label="Close photo"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary avatar sizes */}
+          <img
+            src={photoMember.avatar}
+            alt={photoMember.display_name}
+            className="max-h-[80vh] max-w-full rounded-lg bg-white object-contain shadow-2xl"
+          />
+          <p className="text-sm font-medium text-white">
+            {photoMember.display_name}
+            {photoMember.ward ? ` · Ward ${photoMember.ward}` : ''}
+          </p>
+        </button>
       )}
     </div>
   )
