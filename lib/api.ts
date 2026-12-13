@@ -137,7 +137,20 @@ export async function fetchAuthConfig(): Promise<AuthConfig> {
   }
 }
 
-export async function checkJwtAuth(): Promise<User | null> {
+/** In-flight auth check, shared so several components mounting together do
+ *  not each spend a round trip on /api/auth/me/. */
+let authCheckInFlight: Promise<User | null> | null = null
+
+export function checkJwtAuth(): Promise<User | null> {
+  if (!authCheckInFlight) {
+    authCheckInFlight = fetchCurrentUser().finally(() => {
+      authCheckInFlight = null
+    })
+  }
+  return authCheckInFlight
+}
+
+async function fetchCurrentUser(): Promise<User | null> {
   const token = getAccessToken()
   if (!token) return null
   try {
