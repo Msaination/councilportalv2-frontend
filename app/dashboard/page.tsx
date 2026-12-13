@@ -5,11 +5,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useAuth } from '@/components/auth-provider'
 import {
   fetchDocumentHealth, type DocumentHealth,
 } from '@/lib/api'
-import { fetchRootCategories, checkJwtAuth, fetchMeetings, type Category, type Meeting } from '@/lib/api'
+import { fetchRootCategories, fetchMeetings, type Category, type Meeting } from '@/lib/api'
 import { formatMeetingTime, isoDay } from '@/lib/meetings'
 import {
   ArrowRight,
@@ -197,22 +197,16 @@ export default function DashboardPage() {
   const [health, setHealth] = useState<DocumentHealth | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [meetings, setMeetings] = useState<Meeting[]>([])
-  const [canViewHealth, setCanViewHealth] = useState(false)
-  const router = useRouter()
+  // The layout's AuthProvider already holds the session — one /me/ call for
+  // the whole dashboard instead of one per page.
+  const { user } = useAuth()
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (!user) return
     const load = async () => {
       try {
-        const me = await checkJwtAuth()
-        if (!me) {
-          router.push('/login')
-          return
-        }
-        // Health is open to staff (whole portal) and committee owners (their
-        // own committees), so the gate is the capability, not is_staff.
-        const showHealth = me.features.document_health
-        setCanViewHealth(showHealth)
+        const showHealth = user?.features.document_health ?? false
         const [healthData, catData, meetingData] = await Promise.all([
           showHealth ? fetchDocumentHealth() : Promise.resolve(null),
           // Locked committees are requested too, so the grid can show them as
@@ -224,17 +218,13 @@ export default function DashboardPage() {
         setCategories(catData.filter((category) => category.slug !== 'meeting-archive'))
         setMeetings(meetingData.slice(0, 3))
       } catch (e) {
-        if ((e as Error).message.includes('Not authenticated')) {
-          router.push('/login')
-        } else {
-          console.error('Failed to load dashboard data:', e)
-        }
+        console.error('Failed to load dashboard data:', e)
       } finally {
         setLoading(false)
       }
     }
     load()
-  }, [router])
+  }, [user])
 
   useEffect(() => {
     if (window.location.hash === '#resources') {
@@ -266,7 +256,7 @@ export default function DashboardPage() {
     <div className="p-6 space-y-6">
       {/* Document Management health — ECoP's core function.
           Complaints are an integration and are deliberately absent here. */}
-      {canViewHealth && health && (
+      {user?.features.document_health && health && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
