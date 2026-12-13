@@ -11,7 +11,35 @@ import { AuthProvider, useAuth } from '@/components/auth-provider'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useRouter, usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { getAdminSession, returnToAdmin } from '@/lib/api'
+import { Button } from '@/components/ui/button'
+import { UserCog } from 'lucide-react'
 import '@/app/globals.css'
+
+/** Visible only while a superadmin is viewing the portal as another user. */
+function ImpersonationBar({ username }: { username: string }) {
+  // Derived on each render: the parked admin session is client-only state.
+  if (!getAdminSession()) return null
+
+  const restore = () => {
+    if (returnToAdmin()) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = '/dashboard'
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-3 bg-amber-500 px-4 py-1.5 text-sm font-medium text-black">
+      <span className="truncate">
+        Viewing the portal as <strong>{username}</strong> — changes you make
+        apply to this account.
+      </span>
+      <Button size="sm" variant="secondary" className="h-7 gap-1" onClick={restore}>
+        <UserCog size={14} /> Return to admin
+      </Button>
+    </div>
+  )
+}
 
 function LoadingSpinner() {
   return (
@@ -47,6 +75,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       <div className="flex h-screen overflow-hidden">
         <AppSidebar open={sidebarOpen} onOpenChange={setSidebarOpen} />
         <div className="flex-1 flex flex-col overflow-hidden">
+          <ImpersonationBar username={user.username} />
           <AppHeader onMenuClick={() => setSidebarOpen(true)} />
           <main className="flex-1 overflow-y-auto">
             {children}

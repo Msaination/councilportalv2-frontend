@@ -18,6 +18,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PasswordInput, PasswordStrength } from '@/components/ui/password-input'
+import { GROUP_CATEGORY_LABELS } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { KeyRound, Save, User } from 'lucide-react'
 
@@ -288,12 +289,13 @@ export default function ProfilePage() {
                 <Input
                   id="profile-username"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  required
-                  minLength={3}
-                  maxLength={150}
-                  disabled={saving}
+                  readOnly
+                  disabled
+                  aria-describedby="username-help"
                 />
+                <p id="username-help" className="text-xs text-muted-foreground mt-1">
+                  Managed by the administrator.
+                </p>
               </div>
               <div>
                 <label htmlFor="profile-email" className="text-sm font-medium block mb-1">
@@ -307,6 +309,19 @@ export default function ProfilePage() {
                   required
                   disabled={saving}
                 />
+              </div>
+              <div>
+                <label className="text-sm font-medium block mb-1">
+                  Group category
+                </label>
+                <Input
+                  value={GROUP_CATEGORY_LABELS[profile?.group_category ?? '']}
+                  readOnly
+                  disabled
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Managed by the administrator.
+                </p>
               </div>
               <div>
                 <label htmlFor="profile-employee" className="text-sm font-medium block mb-1">
@@ -407,12 +422,13 @@ export default function ProfilePage() {
                 <Input
                   id="profile-username"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  required
-                  minLength={3}
-                  maxLength={150}
-                  disabled={saving}
+                  readOnly
+                  disabled
+                  aria-describedby="username-help"
                 />
+                <p id="username-help" className="text-xs text-muted-foreground mt-1">
+                  Managed by the administrator.
+                </p>
               </div>
               <div>
                 <label htmlFor="profile-email" className="text-sm font-medium block mb-1">
@@ -426,6 +442,19 @@ export default function ProfilePage() {
                   required
                   disabled={saving}
                 />
+              </div>
+              <div>
+                <label className="text-sm font-medium block mb-1">
+                  Group category
+                </label>
+                <Input
+                  value={GROUP_CATEGORY_LABELS[profile?.group_category ?? '']}
+                  readOnly
+                  disabled
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Managed by the administrator.
+                </p>
               </div>
               <div>
                 <label htmlFor="profile-employee" className="text-sm font-medium block mb-1">

@@ -21,6 +21,7 @@ import {
 import { useAuth } from '@/components/auth-provider'
 import { useDesktopLayout } from '@/lib/use-desktop-layout'
 import { useRouter } from 'next/navigation'
+import { WardSwitcher } from '@/components/ward-switcher'
 
 export function AppHeader({ onMenuClick }: { onMenuClick?: () => void }) {
   const { user } = useAuth()
@@ -53,6 +54,7 @@ export function AppHeader({ onMenuClick }: { onMenuClick?: () => void }) {
 
       {/* Right side */}
       <div className="flex items-center gap-2">
+        <WardSwitcher />
         <Link
           href="/dashboard/team"
           className="inline-flex items-center rounded-full border border-white/30 bg-white/10 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-white/20"

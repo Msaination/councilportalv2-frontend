@@ -207,8 +207,13 @@ export default function DashboardPage() {
     const load = async () => {
       try {
         const showHealth = user?.features.document_health ?? false
+        // Health is optional: a capability can be revoked server-side while
+        // the cached session still claims it, and one 403 must not blank the
+        // rest of the dashboard.
         const [healthData, catData, meetingData] = await Promise.all([
-          showHealth ? fetchDocumentHealth() : Promise.resolve(null),
+          showHealth
+            ? fetchDocumentHealth().catch(() => null)
+            : Promise.resolve(null),
           // Locked committees are requested too, so the grid can show them as
           // denied rather than omit them.
           fetchRootCategories({ includeLocked: true }),

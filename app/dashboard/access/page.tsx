@@ -10,8 +10,11 @@ import { useRouter } from 'next/navigation'
 import {
   createUser,
   fetchUserAccess,
+  GROUP_CATEGORY_LABELS,
+  impersonateUser,
   updateUserAccess,
   type Capabilities,
+  type GroupCategory,
   type Representation,
   type UserAccess,
   type UserAccessChanges,
@@ -25,12 +28,14 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
   PencilLine,
   Search,
   ShieldCheck,
+  UserCog,
   UserPlus,
   Users,
   X,
@@ -55,6 +60,7 @@ const CAPABILITY_LABELS: Record<CapabilityField, string> = {
   view_complaints: 'Complaints',
   escalate_complaints: 'Escalate complaints',
   use_service_requests: 'Service requests',
+  switch_wards: 'Switch wards',
 }
 
 const CAPABILITY_FIELDS = Object.keys(CAPABILITY_LABELS) as CapabilityField[]
@@ -64,6 +70,8 @@ const SUPERUSER_EDITABLE_CAPABILITIES = new Set<CapabilityField>([
   'use_service_requests',
 ])
 const SEARCH_DEBOUNCE_MS = 300
+/** Emalahleni Local Municipality has 36 wards (MP312 roster, wards 1–36). */
+const WARDS = Array.from({ length: 36 }, (_, index) => index + 1)
 
 type SortDirection = 'asc' | 'desc'
 
@@ -159,6 +167,9 @@ export default function AccessPage() {
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
   const [sort, setSort] = useState<SortState | null>(null)
   const [usersOpen, setUsersOpen] = useState(false)
+  const [switchingId, setSwitchingId] = useState<number | null>(null)
+  const [editingUsernameId, setEditingUsernameId] = useState<number | null>(null)
+  const [usernameDraft, setUsernameDraft] = useState('')
   const router = useRouter()
   const { user } = useAuth()
 
@@ -258,9 +269,63 @@ export default function AccessPage() {
     }
   }
 
+  const saveGroupCategory = async (target: UserAccess, value: string) => {
+    setBusyId(target.id)
+    setError(null)
+    try {
+      const updated = await updateUserAccess(target.id, {
+        group_category: value as GroupCategory,
+      })
+      setUsers((prev) =>
+        prev.map((row) => (row.id === target.id ? updated : row)),
+      )
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const saveUsername = async (target: UserAccess) => {
+    const username = usernameDraft.trim()
+    if (!username) {
+      setError('Username cannot be blank.')
+      return
+    }
+    setBusyId(target.id)
+    setError(null)
+    try {
+      const updated = await updateUserAccess(target.id, { username })
+      setUsers((prev) =>
+        prev.map((row) => (row.id === target.id ? updated : row)),
+      )
+      setEditingUsernameId(null)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const editWard = (target: UserAccess) => {
     setEditingWardId(target.id)
     setWardDraft(target.ward?.toString() ?? '')
+  }
+
+  const saveWardChoice = async (target: UserAccess, ward: number | null) => {
+    setBusyId(target.id)
+    setError(null)
+    try {
+      const updated = await updateUserAccess(target.id, { ward })
+      setUsers((prev) =>
+        prev.map((row) => (row.id === target.id ? updated : row)),
+      )
+      setEditingWardId(null)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusyId(null)
+    }
   }
 
   const saveWard = async (target: UserAccess) => {
@@ -283,6 +348,22 @@ export default function AccessPage() {
       setError((e as Error).message)
     } finally {
       setBusyId(null)
+    }
+  }
+
+  /** Superadmin support tool: become this user until "Return to admin". */
+  const handleSwitchUser = async (target: UserAccess) => {
+    setSwitchingId(target.id)
+    setError(null)
+    try {
+      await impersonateUser(target.id)
+      // A full reload, not router.push(): every cached provider and page must
+      // re-read the session instead of reusing the previous user's identity.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = '/dashboard'
+    } catch (e) {
+      setError((e as Error).message)
+      setSwitchingId(null)
     }
   }
 
@@ -432,6 +513,7 @@ export default function AccessPage() {
               </button>
             </span>
             <span className="min-w-36">Representation</span>
+            <span className="min-w-36">Group</span>
             <span className="min-w-28">
               <button
                 type="button"
@@ -479,21 +561,109 @@ export default function AccessPage() {
                     )}
                   </button>
 
+                  {canManage && (
+                    editingUsernameId === row.id ? (
+                      <span className="flex items-center gap-1">
+                        <Input
+                          value={usernameDraft}
+                          onChange={(e) => setUsernameDraft(e.target.value)}
+                          aria-label="New username"
+                          className="h-7 w-32"
+                          maxLength={150}
+                          disabled={busyId === row.id}
+                        />
+                        <Button
+                          size="sm"
+                          className="h-7"
+                          disabled={busyId === row.id}
+                          onClick={() => saveUsername(row)}
+                        >
+                          <Check size={13} />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7"
+                          onClick={() => setEditingUsernameId(null)}
+                        >
+                          <X size={13} />
+                        </Button>
+                      </span>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs"
+                        aria-label={`Rename ${row.username}`}
+                        onClick={() => {
+                          setEditingUsernameId(row.id)
+                          setUsernameDraft(row.username)
+                        }}
+                      >
+                        <PencilLine size={12} />
+                      </Button>
+                    )
+                  )}
+
                   <span
                     className={`min-w-36 text-sm ${wardCouncillor ? 'font-medium' : 'text-muted-foreground'}`}
                   >
                     {REPRESENTATION_LABELS[row.representation]}
+                  </span>
+                  <span className="min-w-36">
+                    {canManage ? (
+                      <select
+                        aria-label={`Group category for ${row.username}`}
+                        value={row.group_category}
+                        disabled={busyId === row.id}
+                        onChange={(e) => void saveGroupCategory(row, e.target.value)}
+                        className="h-8 w-36 rounded-md border border-foreground/30 bg-background px-2 text-sm"
+                      >
+                        {(Object.keys(GROUP_CATEGORY_LABELS) as GroupCategory[]).map(
+                          (key) => (
+                            <option key={key} value={key}>
+                              {GROUP_CATEGORY_LABELS[key]}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">
+                        {GROUP_CATEGORY_LABELS[row.group_category]}
+                      </span>
+                    )}
                   </span>
                   <span
                     className={`min-w-28 text-sm ${wardCouncillor ? 'font-medium' : 'text-muted-foreground'}`}
                   >
                     {wardSummary(row)}
                   </span>
-                  <span className="min-w-44">
+                  <span className="min-w-44 flex items-center gap-2">
                     {row.must_change_password && (
                       <Badge className="bg-destructive text-white">
                         password change pending
                       </Badge>
+                    )}
+                    {user?.is_staff && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1"
+                        disabled={
+                          switchingId !== null ||
+                          row.is_superuser ||
+                          row.id === user.id
+                        }
+                        title={
+                          row.is_superuser
+                            ? 'Admins cannot switch into another superadmin'
+                            : `Sign in as ${row.username}`
+                        }
+                        onClick={() => handleSwitchUser(row)}
+                      >
+                        <UserCog size={14} />
+                        {switchingId === row.id ? 'Switching…' : 'Switch'}
+                      </Button>
                     )}
                   </span>
                 </div>
@@ -517,16 +687,25 @@ export default function AccessPage() {
                 {canEditWard && (
                   editingWardId === row.id ? (
                     <div className="flex items-center gap-2">
-                      <Input
-                        type="number"
-                        min={1}
-                        max={999}
-                        value={wardDraft}
-                        onChange={(e) => setWardDraft(e.target.value)}
-                        placeholder="Ward (1-999; blank to clear)"
+                      <select
                         aria-label="Ward number"
+                        value={wardDraft}
                         disabled={busyId === row.id}
-                      />
+                        onChange={(e) => {
+                          setWardDraft(e.target.value)
+                          void saveWardChoice(
+                            row, e.target.value ? Number(e.target.value) : null,
+                          )
+                        }}
+                        className="h-9 rounded-md border border-foreground/40 bg-background px-3 py-1 text-sm"
+                      >
+                        <option value="">No ward</option>
+                        {WARDS.map((ward) => (
+                          <option key={ward} value={ward}>
+                            Ward {ward}
+                          </option>
+                        ))}
+                      </select>
                       <Button
                         size="sm"
                         disabled={busyId === row.id}
@@ -600,12 +779,11 @@ export default function AccessPage() {
                         here.
                       </p>
                     )}
-                    {row.ward == null && (
-                      <p className="text-xs text-muted-foreground">
-                        Complaints, Escalate complaints, and Service requests
-                        require a ward to work.
-                      </p>
-                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {row.ward == null
+                        ? 'Assign a ward to unlock CCMS complaints and service requests for that ward.'
+                        : `This user sees CCMS complaints and service requests for ward ${row.ward} only.`}
+                    </p>
                   </>
                 )}
                 </div>

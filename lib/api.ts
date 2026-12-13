@@ -57,10 +57,62 @@ function getRefreshToken(): string | null {
   return localStorage.getItem('refresh_token')
 }
 
+/** Remembered admin session while impersonating, so the bar can restore it. */
+const ADMIN_SESSION_KEY = 'impersonation_admin'
+
+export interface AdminSession {
+  access: string
+  refresh: string
+}
+
+export function getAdminSession(): AdminSession | null {
+  if (typeof window === 'undefined') return null
+  const raw = localStorage.getItem(ADMIN_SESSION_KEY)
+  if (!raw) return null
+  try {
+    return JSON.parse(raw) as AdminSession
+  } catch {
+    return null
+  }
+}
+
+/** Superadmin support tool: reactivate as another user without their password.
+ *  The admin's own tokens are parked so "Return to admin" needs no login. */
+export async function impersonateUser(userId: number): Promise<{ username: string }> {
+  const resp = await apiFetch<{
+    user: { id: number; username: string }
+    access: string
+    refresh: string
+    admin_access: string
+    admin_refresh: string
+  }>(`/api/auth/impersonate/${userId}/`, { method: 'POST' })
+  localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({
+    access: resp.admin_access,
+    refresh: resp.admin_refresh,
+  }))
+  setTokens(resp.access, resp.refresh)
+  return resp.user
+}
+
+/** Drop the impersonated session and become the admin again. */
+export function returnToAdmin(): boolean {
+  const admin = getAdminSession()
+  if (!admin) return false
+  setTokens(admin.access, admin.refresh)
+  localStorage.removeItem(ADMIN_SESSION_KEY)
+  return true
+}
+
+/** Forget any parked admin session (used on logout). */
+export function clearAdminSession() {
+  if (typeof window !== 'undefined') localStorage.removeItem(ADMIN_SESSION_KEY)
+}
+
 function clearTokens() {
   if (typeof window !== 'undefined') {
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
+    localStorage.removeItem(ADMIN_SESSION_KEY)
   }
 }
 
@@ -329,6 +381,7 @@ export interface Capabilities {
   view_complaints: boolean
   escalate_complaints: boolean
   use_service_requests: boolean
+  switch_wards: boolean
 }
 
 export type CapabilityKey = keyof Capabilities
@@ -1002,6 +1055,28 @@ export async function removeTeamMember(
 /** Mirrors UserProfile.Representation; blank when no seat is recorded. */
 export type Representation = '' | 'ward' | 'pr'
 
+/** Roster grouping shown in Access Control; descriptive, not access-bearing. */
+export type GroupCategory =
+  | '' | 'mayor' | 'speaker' | 'whip' | 'mmc' | 'mpac'
+  | 'ward_councillor' | 'pr_councillor' | 'executive_director'
+  | 'manager' | 'official' | 'technical_support' | 'other'
+
+export const GROUP_CATEGORY_LABELS: Record<GroupCategory, string> = {
+  '': '—',
+  mayor: 'Mayor',
+  speaker: 'Speaker',
+  whip: 'Chief Whip',
+  mmc: 'MMC',
+  mpac: 'MPAC',
+  ward_councillor: 'Ward Councillor',
+  pr_councillor: 'PR Councillor',
+  executive_director: 'Executive Director',
+  manager: 'Manager',
+  official: 'Official',
+  technical_support: 'Technical Support',
+  other: 'Other',
+}
+
 export interface UserAccess {
   id: number
   username: string
@@ -1010,6 +1085,9 @@ export interface UserAccess {
   cell_number: string | null
   ward: number | null
   representation: Representation
+  /** Ward currently selected for CCMS/service requests (switchers only). */
+  active_ward: number | null
+  group_category: GroupCategory
   /** Absolute URL of the user's photo, or null when none is set. */
   avatar: string | null
   must_change_password: boolean
@@ -1050,6 +1128,9 @@ export type UserAccessChanges = Partial<Capabilities> & {
   employee_number?: string
   cell_number?: string
   ward?: number | null
+  group_category?: GroupCategory
+  /** Renaming is an access-manager action, not self-service. */
+  username?: string
 }
 
 export async function updateUserAccess(
@@ -1072,6 +1153,7 @@ export interface Profile {
   cell_number: string
   bio: string
   avatar: string | null
+  group_category: GroupCategory
   /** True while the account is still in onboarding (forced change pending). */
   must_change_password: boolean
 }
@@ -1108,6 +1190,25 @@ export async function changePassword(
       new_password: newPassword,
       ...(currentPassword ? { current_password: currentPassword } : {}),
     }),
+  })
+}
+
+export interface WorkingWard {
+  /** The ward on the profile, or null. */
+  ward: number | null
+  /** The ward complaints/service requests are scoped to right now. */
+  active_ward: number | null
+  can_switch: boolean
+}
+
+export async function fetchWorkingWard(): Promise<WorkingWard> {
+  return apiFetch<WorkingWard>('/api/profile/ward/')
+}
+
+export async function setWorkingWard(ward: number | null): Promise<WorkingWard> {
+  return apiFetch<WorkingWard>('/api/profile/ward/', {
+    method: 'POST',
+    body: JSON.stringify({ ward }),
   })
 }
 
