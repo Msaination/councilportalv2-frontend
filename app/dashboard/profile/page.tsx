@@ -137,11 +137,13 @@ export default function ProfilePage() {
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
+      // Refresh the session before navigating: the dashboard shell redirects
+      // on `must_change_password`, and a stale context would bounce the user
+      // straight back into the forced-change screen.
+      await reload()
       if (forceChange) {
         router.push('/dashboard')
-        return
       }
-      await reload()
     } catch (e) {
       setPwError((e as Error).message)
     } finally {
