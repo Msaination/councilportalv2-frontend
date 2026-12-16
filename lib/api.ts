@@ -358,8 +358,16 @@ export interface User {
   avatar: string
   capabilities: Capabilities
   features: PortalFeatures
+  /** Which deployment answered: lets the UI warn on training/staging. */
+  environment: PortalEnvironment
   active_team: ActiveTeam | null
   must_change_password: boolean
+}
+
+export interface PortalEnvironment {
+  name: string
+  is_production: boolean
+  training_mode: boolean
 }
 
 export interface Capabilities {

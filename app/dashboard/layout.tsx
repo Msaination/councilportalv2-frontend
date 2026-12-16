@@ -12,6 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useRouter, usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { getAdminSession, returnToAdmin } from '@/lib/api'
+import { TrainingBanner } from '@/components/training-banner'
 import { Button } from '@/components/ui/button'
 import { UserCog } from 'lucide-react'
 import '@/app/globals.css'
@@ -75,6 +76,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       <div className="flex h-screen overflow-hidden">
         <AppSidebar open={sidebarOpen} onOpenChange={setSidebarOpen} />
         <div className="flex-1 flex flex-col overflow-hidden">
+          <TrainingBanner />
           <ImpersonationBar username={user.username} />
           <AppHeader onMenuClick={() => setSidebarOpen(true)} />
           <main className="flex-1 overflow-y-auto">
