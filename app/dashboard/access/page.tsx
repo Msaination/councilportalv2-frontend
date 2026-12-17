@@ -166,7 +166,7 @@ export default function AccessPage() {
   const [search, setSearch] = useState('')
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
   const [sort, setSort] = useState<SortState | null>(null)
-  const [usersOpen, setUsersOpen] = useState(false)
+  const [usersOpen, setUsersOpen] = useState(true)
   const [switchingId, setSwitchingId] = useState<number | null>(null)
   const [editingUsernameId, setEditingUsernameId] = useState<number | null>(null)
   const [usernameDraft, setUsernameDraft] = useState('')
@@ -556,6 +556,11 @@ export default function AccessPage() {
                     )}
                     <Users size={16} className="shrink-0" />
                     <span className="font-medium truncate">{row.username}</span>
+                    {(row.first_name || row.last_name) && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {[row.first_name, row.last_name].filter(Boolean).join(' ')}
+                      </span>
+                    )}
                     {row.is_superuser && (
                       <Badge variant="secondary">superadmin</Badge>
                     )}

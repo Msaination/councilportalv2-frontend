@@ -1088,6 +1088,8 @@ export const GROUP_CATEGORY_LABELS: Record<GroupCategory, string> = {
 export interface UserAccess {
   id: number
   username: string
+  first_name: string
+  last_name: string
   email: string
   employee_number: string | null
   cell_number: string | null
