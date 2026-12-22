@@ -151,7 +151,7 @@ function sortUsers(users: UserAccess[], sort: SortState | null): UserAccess[] {
 export default function AccessPage() {
   const [users, setUsers] = useState<UserAccess[]>([])
   const [loading, setLoading] = useState(true)
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [currentBusId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [employeeDraft, setEmployeeDraft] = useState('')
@@ -167,7 +167,7 @@ export default function AccessPage() {
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
   const [sort, setSort] = useState<SortState | null>(null)
   const [usersOpen, setUsersOpen] = useState(true)
-  const [switchingId, setSwitchingId] = useState<number | null>(null)
+  const [activeSwitchId, setSwitchingId] = useState<number | null>(null)
   const [editingUsernameId, setEditingUsernameId] = useState<number | null>(null)
   const [usernameDraft, setUsernameDraft] = useState('')
   const router = useRouter()
@@ -360,7 +360,7 @@ export default function AccessPage() {
       // A full reload, not router.push(): every cached provider and page must
       // re-read the session instead of reusing the previous user's identity.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = '/dashboard'
+      router.push('/dashboard/access')
     } catch (e) {
       setError((e as Error).message)
       setSwitchingId(null)
@@ -414,7 +414,7 @@ export default function AccessPage() {
         size="sm"
         disabled={
           (target.is_superuser && !SUPERUSER_EDITABLE_CAPABILITIES.has(field)) ||
-          busyId === target.id ||
+          currentBusId === target.id ||
           (target.id === user?.id && field === 'manage_access')
         }
         onClick={() => toggle(target, field)}
@@ -575,12 +575,12 @@ export default function AccessPage() {
                           aria-label="New username"
                           className="h-7 w-32"
                           maxLength={150}
-                          disabled={busyId === row.id}
+                          disabled={currentBusId === row.id}
                         />
                         <Button
                           size="sm"
                           className="h-7"
-                          disabled={busyId === row.id}
+                          disabled={currentBusId === row.id}
                           onClick={() => saveUsername(row)}
                         >
                           <Check size={13} />
@@ -620,7 +620,7 @@ export default function AccessPage() {
                       <select
                         aria-label={`Group category for ${row.username}`}
                         value={row.group_category}
-                        disabled={busyId === row.id}
+                        disabled={currentBusId === row.id}
                         onChange={(e) => void saveGroupCategory(row, e.target.value)}
                         className="h-8 w-36 rounded-md border border-foreground/30 bg-background px-2 text-sm"
                       >
@@ -655,7 +655,7 @@ export default function AccessPage() {
                         size="sm"
                         className="gap-1"
                         disabled={
-                          switchingId !== null ||
+                          activeSwitchId !== null ||
                           row.is_superuser ||
                           row.id === user.id
                         }
@@ -667,7 +667,7 @@ export default function AccessPage() {
                         onClick={() => handleSwitchUser(row)}
                       >
                         <UserCog size={14} />
-                        {switchingId === row.id ? 'Switching…' : 'Switch'}
+                        {activeSwitchId === row.id ? 'Switching…' : 'Switch'}
                       </Button>
                     )}
                   </span>
@@ -679,7 +679,7 @@ export default function AccessPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      disabled={busyId === row.id}
+                      disabled={currentBusId === row.id}
                       onClick={() => scrollToDraft(row)}
                     >
                       <PencilLine size={14} /> Edit
@@ -695,7 +695,7 @@ export default function AccessPage() {
                       <select
                         aria-label="Ward number"
                         value={wardDraft}
-                        disabled={busyId === row.id}
+                        disabled={currentBusId === row.id}
                         onChange={(e) => {
                           setWardDraft(e.target.value)
                           void saveWardChoice(
@@ -713,7 +713,7 @@ export default function AccessPage() {
                       </select>
                       <Button
                         size="sm"
-                        disabled={busyId === row.id}
+                        disabled={currentBusId === row.id}
                         onClick={() => saveWard(row)}
                       >
                         Save ward
@@ -721,7 +721,7 @@ export default function AccessPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        disabled={busyId === row.id}
+                        disabled={currentBusId === row.id}
                         onClick={() => setEditingWardId(null)}
                       >
                         <X size={14} />
@@ -735,7 +735,7 @@ export default function AccessPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        disabled={busyId === row.id}
+                        disabled={currentBusId === row.id}
                         onClick={() => editWard(row)}
                       >
                         <PencilLine size={14} /> Edit ward
@@ -751,11 +751,11 @@ export default function AccessPage() {
                       onChange={(e) => setEmployeeDraft(e.target.value)}
                       placeholder="S123456"
                       maxLength={7}
-                      disabled={busyId === row.id}
+                      disabled={currentBusId === row.id}
                     />
                     <Button
                       size="sm"
-                      disabled={busyId === row.id}
+                      disabled={currentBusId === row.id}
                       onClick={() => saveEmployeeNumber(row)}
                     >
                       Save
