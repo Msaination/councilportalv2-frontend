@@ -649,7 +649,7 @@ export default function AccessPage() {
                         password change pending
                       </Badge>
                     )}
-                    {user?.is_staff && (
+                    {user?.is_staff && row.capabilities.switch_wards && (
                       <Button
                         variant="outline"
                         size="sm"
