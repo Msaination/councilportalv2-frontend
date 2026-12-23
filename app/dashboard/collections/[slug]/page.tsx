@@ -8,8 +8,8 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import {
-  fetchCategory, uploadFile, createCategory, deleteFile, deleteFiles,
-  canManageContent, updateCategoryPresentation,
+  fetchCategory, uploadFile, createCategory, deleteFile, deleteFiles, replaceFile,
+  canManageContent, isAdmin, updateCategoryPresentation,
   type Category, type StoredFile,
 } from '@/lib/api'
 import { useAuth } from '@/components/auth-provider'
@@ -105,6 +105,7 @@ export default function CollectionPage() {
   const [deleting, setDeleting] = useState(false)
   const { user } = useAuth()
   const canManage = canManageContent(user)
+  const admin = isAdmin(user)
 
   /** Upload every dropped/selected file, reporting per-file failures. */
   const handleFiles = async (picked: File[]) => {
@@ -238,6 +239,27 @@ export default function CollectionPage() {
       setActionError((err as Error).message)
     } finally {
       setDeleting(false)
+    }
+  }
+
+  /**
+   * Swap a file's payload in place. The id, title, slug and every existing
+   * link stay untouched — only the bytes (and derived size/type) change.
+   */
+  const replaceFilePayload = async (fileId: number, picked: File) => {
+    if (!canManage || deleting) return
+    setActionError(null)
+    try {
+      const updated = await replaceFile(fileId, picked)
+      setCategory((prev) => {
+        if (!prev) return null
+        return {
+          ...prev,
+          files: prev.files.map((f) => (f.id === fileId ? updated : f)),
+        }
+      })
+    } catch (err) {
+      setActionError((err as Error).message)
     }
   }
 
@@ -448,6 +470,8 @@ export default function CollectionPage() {
             selected={selectedIds.has(file.id)}
             onSelectChange={(checked) => toggleSelected(file.id, checked)}
             onDelete={canManage ? () => void removeFiles([file.id]) : undefined}
+            onReplace={canManage ? (picked) => void replaceFilePayload(file.id, picked) : undefined}
+            showCopyLink={admin}
             deleting={deleting}
           />
             ))}

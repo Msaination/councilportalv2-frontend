@@ -640,6 +640,19 @@ export async function uploadFile(input: UploadInput): Promise<StoredFile> {
   })
 }
 
+/**
+ * Replace a file's payload in place. The id, slug, title and every existing
+ * link to the file stay exactly as they were — only the bytes change.
+ */
+export async function replaceFile(id: number, file: File): Promise<StoredFile> {
+  const form = new FormData()
+  form.append('file', file)
+  return apiFetch<StoredFile>(`/api/files/${id}/replace/`, {
+    method: 'POST',
+    body: form,
+  })
+}
+
 /** Permanently delete a file. Requires admin/staff on the backend. */
 export async function deleteFile(id: number): Promise<void> {
   await apiFetch(`/api/files/${id}/`, { method: 'DELETE' })

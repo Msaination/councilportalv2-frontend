@@ -5,13 +5,13 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import type { StoredFile } from '@/lib/api'
 import { downloadFile, downloadFileBlob, fetchInlineFileBlob } from '@/lib/api'
-import { formatFileSize } from '@/lib/file-types'
+import { formatFileSize, ALLOWED_UPLOAD_EXTENSIONS } from '@/lib/file-types'
 import { FileTypeBadge } from '@/components/file-type-badge'
-import { Download, Star, Trash2 } from 'lucide-react'
+import { Download, Link2, RefreshCw, Star, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -23,6 +23,14 @@ interface Props {
   onSelectChange?: (selected: boolean) => void
   /** Show a per-file delete button when the caller allows it. */
   onDelete?: () => void
+  /**
+   * Show a per-file replace button. The chosen file replaces the payload
+   * while the id, title and links stay unchanged.
+   */
+  onReplace?: (file: File) => void
+  /** Show a "Copy link" button under Download (admin only — used to paste
+   *  a file's permanent URL into agendas and other documents). */
+  showCopyLink?: boolean
   deleting?: boolean
   /** Extra content rendered inside the card body, above the download button. */
   extra?: React.ReactNode
@@ -30,9 +38,28 @@ interface Props {
 
 export function FileCard({
   file, selectable = false, selected = false, onSelectChange,
-  onDelete, deleting = false, extra,
+  onDelete, onReplace, showCopyLink = false, deleting = false, extra,
 }: Props) {
   const [downloading, setDownloading] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
+  const replaceInputRef = useRef<HTMLInputElement>(null)
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/files/${file.id}`,
+      )
+      setLinkCopied(true)
+      setTimeout(() => setLinkCopied(false), 2000)
+    } catch (err) {
+      console.error('Copy link failed:', err)
+    }
+  }
+  const handleReplacePicked = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = event.target.files?.[0]
+    event.target.value = '' // allow re-picking the same filename
+    if (picked) onReplace?.(picked)
+  }
 
   const handleDownload = async () => {
     setDownloading(true)
@@ -72,16 +99,44 @@ export function FileCard({
               className="mt-1 h-4 w-4 accent-primary"
             />
           )}
-          <CardTitle className="flex-1">
-            <Link href={`/files/${file.id}`} className="hover:text-primary transition-colors">
+          <CardTitle className="min-w-0 flex-1 leading-snug">
+            <Link
+              href={`/files/${file.id}`}
+              className="block break-words transition-colors hover:text-primary"
+              title={file.title}
+            >
               {file.title}
             </Link>
           </CardTitle>
+          {onReplace && (
+            <>
+              <input
+                ref={replaceInputRef}
+                type="file"
+                accept={[...ALLOWED_UPLOAD_EXTENSIONS].map((ext) => `.${ext}`).join(',')}
+                onChange={handleReplacePicked}
+                className="hidden"
+                aria-hidden="true"
+                tabIndex={-1}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 shrink-0 text-muted-foreground hover:text-primary"
+                onClick={() => replaceInputRef.current?.click()}
+                disabled={deleting}
+                title="Replace file — keeps the same name and link"
+                aria-label={`Replace ${file.title}`}
+              >
+                <RefreshCw size={15} />
+              </Button>
+            </>
+          )}
           {onDelete && (
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
               onClick={onDelete}
               disabled={deleting}
               aria-label={`Delete ${file.title}`}
@@ -121,6 +176,19 @@ export function FileCard({
           <Download size={14} />
           {downloading ? 'Downloading...' : 'Download'}
         </Button>
+
+        {showCopyLink && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void handleCopyLink()}
+            className="mt-2 w-full text-muted-foreground"
+            title="Copy direct link to this file"
+          >
+            <Link2 size={14} />
+            {linkCopied ? 'Link copied' : 'Copy link'}
+          </Button>
+        )}
       </CardContent>
     </Card>
   )
