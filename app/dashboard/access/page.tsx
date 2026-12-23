@@ -113,6 +113,17 @@ function initialOf(username: string): string {
   return (username.charAt(0) || '?').toUpperCase()
 }
 
+/** "Moosa Ahmed Bham" → "Bham M A": surname first, then given-name initials. */
+function surnameWithInitials(row: UserAccess): string {
+  const givenInitials = row.first_name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join(' ')
+  if (!row.last_name) return row.first_name
+  return givenInitials ? `${row.last_name} ${givenInitials}` : row.last_name
+}
+
 function isWardCouncillor(row: UserAccess): boolean {
   return row.representation === 'ward'
 }
@@ -561,8 +572,8 @@ export default function AccessPage() {
                     <Users size={16} className="shrink-0" />
                     <span className="font-medium truncate">{row.username}</span>
                     {(row.first_name || row.last_name) && (
-                      <span className="truncate text-xs text-muted-foreground">
-                        {[row.first_name, row.last_name].filter(Boolean).join(' ')}
+                      <span className="whitespace-nowrap text-xs text-muted-foreground">
+                        {surnameWithInitials(row)}
                       </span>
                     )}
                     {row.is_superuser && (
