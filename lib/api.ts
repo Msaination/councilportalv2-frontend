@@ -267,7 +267,10 @@ async function apiFetch<T>(
 
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({}))
-    throw new Error(`API: ${resp.status} ${err.detail || ''}`)
+    // Django REST Framework reports `detail`; this app reports `error`,
+    // and validation failures arrive as a list of `errors`.
+    const message = err.detail || err.error || err.errors?.join(' ') || ''
+    throw new Error(`API: ${resp.status}${message ? ` ${message}` : ''}`)
   }
 
   const text = await resp.text()
@@ -303,6 +306,14 @@ export interface Category {
   cover_url: string | null
   /** Id of the chosen cover photo, or null when none was set. */
   cover_file_id: number | null
+  /** Sealed meeting archive: members open it once the meeting ends. */
+  is_archive?: boolean
+  /** When the folder was sealed, or null while still being staged. */
+  archived_at?: string | null
+  /** Retention date — the archive is reviewed for purging after this. */
+  retain_until?: string | null
+  /** Sealed and past `retain_until`: an admin may purge it. */
+  retention_expired?: boolean
   /** Enclosing folders, outermost first. Detail responses only. */
   breadcrumbs?: CategoryCrumb[]
 }
@@ -653,6 +664,34 @@ export async function replaceFile(id: number, file: File): Promise<StoredFile> {
   })
 }
 
+/**
+ * File selected documents into an archive folder. Titles and slugs are
+ * untouched, so existing links keep working. Requires admin/staff.
+ */
+export async function moveFilesToArchive(
+  ids: number[],
+  category: string,
+): Promise<{ moved: number; category: string }> {
+  return apiFetch<{ moved: number; category: string }>(
+    '/api/files/move-to-archive/',
+    { method: 'POST', body: JSON.stringify({ ids, category }) },
+  )
+}
+
+/**
+ * Delete an expired archive folder and its payloads. The backend refuses
+ * unless the folder is sealed and past its retention date.
+ */
+export async function purgeArchive(slug: string): Promise<{
+  purged: boolean
+  files_deleted: number
+  subfolders_deleted: number
+}> {
+  return apiFetch(`/api/categories/${slug}/purge/`, {
+    method: 'POST',
+  })
+}
+
 /** Permanently delete a file. Requires admin/staff on the backend. */
 export async function deleteFile(id: number): Promise<void> {
   await apiFetch(`/api/files/${id}/`, { method: 'DELETE' })
@@ -670,15 +709,29 @@ export interface CreateCollectionInput {
   title: string
   parent?: string
   description?: string
+  /** Open a manual archive folder: files are filed in by hand, then sealed. */
+  isArchive?: boolean
 }
 
 /** Create a resource category. Requires admin/staff on the backend. */
 export async function createCategory(
   input: CreateCollectionInput,
 ): Promise<Category> {
+  const body: Record<string, unknown> = { title: input.title }
+  if (input.parent) body.parent = input.parent
+  if (input.description) body.description = input.description
+  if (input.isArchive) body.is_archive = true
+
   return apiFetch<Category>('/api/categories/', {
     method: 'POST',
-    body: JSON.stringify(input),
+    body: JSON.stringify(body),
+  })
+}
+
+/** Seal an archive folder — starts its 12-month retention clock. */
+export async function sealArchive(slug: string): Promise<Category> {
+  return apiFetch<Category>(`/api/categories/${slug}/seal/`, {
+    method: 'POST',
   })
 }
 
