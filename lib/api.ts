@@ -355,6 +355,7 @@ export interface User {
   email: string
   groups: string[]
   is_staff: boolean
+  is_superuser: boolean
   avatar: string
   capabilities: Capabilities
   features: PortalFeatures

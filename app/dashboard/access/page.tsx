@@ -176,6 +176,9 @@ export default function AccessPage() {
   const canManage = user?.capabilities.manage_access ?? false
   const canEditEmployee = user?.capabilities.edit_employee_numbers ?? false
   const canEditWard = canManage || canEditEmployee
+  // Ward switching is a municipality-wide view; only a superadmin may
+  // grant it, and only a superadmin may simulate another user's session.
+  const isSuperadmin = user?.is_superuser ?? false
   const sortedUsers = useMemo(() => sortUsers(users, sort), [users, sort])
   const toggleSort = (header: 'username' | 'ward') =>
     setSort((prev) => nextSortFor(prev, header))
@@ -413,6 +416,7 @@ export default function AccessPage() {
         variant={allowed ? 'default' : 'outline'}
         size="sm"
         disabled={
+          (field === 'switch_wards' && !isSuperadmin) ||
           (target.is_superuser && !SUPERUSER_EDITABLE_CAPABILITIES.has(field)) ||
           currentBusId === target.id ||
           (target.id === user?.id && field === 'manage_access')
@@ -649,7 +653,7 @@ export default function AccessPage() {
                         password change pending
                       </Badge>
                     )}
-                    {user?.is_staff && row.capabilities.switch_wards && (
+                    {isSuperadmin && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -657,7 +661,7 @@ export default function AccessPage() {
                         disabled={
                           activeSwitchId !== null ||
                           row.is_superuser ||
-                          row.id === user.id
+                          row.id === user?.id
                         }
                         title={
                           row.is_superuser
