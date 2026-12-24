@@ -371,10 +371,7 @@ export default function AccessPage() {
     setError(null)
     try {
       await impersonateUser(target.id)
-      // A full reload, not router.push(): every cached provider and page must
-      // re-read the session instead of reusing the previous user's identity.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = '/dashboard/access'
+      router.push('/dashboard/access')
     } catch (e) {
       setError((e as Error).message)
       setSwitchingId(null)
