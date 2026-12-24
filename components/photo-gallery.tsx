@@ -146,12 +146,12 @@ export function PhotoGallery({
                 />
               )}
 
-              <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-linear-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-[11px] text-white">
-                <span className="truncate">{file.title}</span>
+              <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-[11px] text-white">
+                <span className="min-w-0 break-words">{file.title}</span>
               </figcaption>
 
               {onDelete && (
-                <div className="absolute right-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                <div className="absolute right-1.5 top-1.5">
                   <Button
                     variant="destructive"
                     size="icon"

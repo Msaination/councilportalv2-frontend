@@ -113,6 +113,17 @@ function initialOf(username: string): string {
   return (username.charAt(0) || '?').toUpperCase()
 }
 
+/** "Moosa Ahmed Bham" → "Bham M A": surname first, then given-name initials. */
+function surnameWithInitials(row: UserAccess): string {
+  const givenInitials = row.first_name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join(' ')
+  if (!row.last_name) return row.first_name
+  return givenInitials ? `${row.last_name} ${givenInitials}` : row.last_name
+}
+
 function isWardCouncillor(row: UserAccess): boolean {
   return row.representation === 'ward'
 }
@@ -176,6 +187,9 @@ export default function AccessPage() {
   const canManage = user?.capabilities.manage_access ?? false
   const canEditEmployee = user?.capabilities.edit_employee_numbers ?? false
   const canEditWard = canManage || canEditEmployee
+  // Ward switching is a municipality-wide view; only a superadmin may
+  // grant it, and only a superadmin may simulate another user's session.
+  const isSuperadmin = user?.is_superuser ?? false
   const sortedUsers = useMemo(() => sortUsers(users, sort), [users, sort])
   const toggleSort = (header: 'username' | 'ward') =>
     setSort((prev) => nextSortFor(prev, header))
@@ -357,9 +371,6 @@ export default function AccessPage() {
     setError(null)
     try {
       await impersonateUser(target.id)
-      // A full reload, not router.push(): every cached provider and page must
-      // re-read the session instead of reusing the previous user's identity.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       router.push('/dashboard/access')
     } catch (e) {
       setError((e as Error).message)
@@ -413,6 +424,7 @@ export default function AccessPage() {
         variant={allowed ? 'default' : 'outline'}
         size="sm"
         disabled={
+          (field === 'switch_wards' && !isSuperadmin) ||
           (target.is_superuser && !SUPERUSER_EDITABLE_CAPABILITIES.has(field)) ||
           currentBusId === target.id ||
           (target.id === user?.id && field === 'manage_access')
@@ -557,8 +569,8 @@ export default function AccessPage() {
                     <Users size={16} className="shrink-0" />
                     <span className="font-medium truncate">{row.username}</span>
                     {(row.first_name || row.last_name) && (
-                      <span className="truncate text-xs text-muted-foreground">
-                        {[row.first_name, row.last_name].filter(Boolean).join(' ')}
+                      <span className="whitespace-nowrap text-xs text-muted-foreground">
+                        {surnameWithInitials(row)}
                       </span>
                     )}
                     {row.is_superuser && (
@@ -649,7 +661,7 @@ export default function AccessPage() {
                         password change pending
                       </Badge>
                     )}
-                    {user?.is_staff && (
+                    {isSuperadmin && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -657,7 +669,7 @@ export default function AccessPage() {
                         disabled={
                           activeSwitchId !== null ||
                           row.is_superuser ||
-                          row.id === user.id
+                          row.id === user?.id
                         }
                         title={
                           row.is_superuser
